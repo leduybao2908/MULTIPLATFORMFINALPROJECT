@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, FlatList, Text, Pressable, ActivityIndicator, StyleSheet, useWindowDimensions } from 'react-native';
+import {
+  View,
+  FlatList,
+  Text,
+  Pressable,
+  ActivityIndicator,
+  StyleSheet,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { listenPosts, toggleLike, deletePost } from '../../service/postService';
@@ -7,12 +14,14 @@ import { getProduct } from '../../service/productService';
 import { confirmAction, notify } from '../../utils/dialog';
 import PostCard from '../../components/PostCard';
 import Avatar from '../../components/Avatar';
+import EmptyState from '../../components/EmptyState';
 import { Post, PostProduct } from '../../types';
+import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING, webCursor } from '../../theme';
+import { useResponsive } from '../../utils/responsive';
 
 export default function SocialFeedScreen({ navigation }: any) {
   const { user, role } = useAuth();
-  const { width } = useWindowDimensions();
-  const isWide = width >= 768;
+  const { gutter, isTablet } = useResponsive();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -61,50 +70,90 @@ export default function SocialFeedScreen({ navigation }: any) {
     }
   };
 
-  if (loading) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (loading) {
+    return (
+      <View style={styles.loadingWrap}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
 
   const Composer = user ? (
     <View style={styles.composer}>
       <View style={styles.composerTop}>
         <Avatar name={user.name} size={42} />
-        <Pressable style={styles.pill} onPress={() => navigation.navigate('CreatePost')}>
-          <Text style={styles.pillText}>{user.name}, bạn đang nghĩ gì?</Text>
+        <Pressable
+          style={({ hovered, pressed }: any) => [
+            styles.pill,
+            webCursor,
+            hovered && { backgroundColor: COLORS.border },
+            pressed && { opacity: 0.85 },
+          ]}
+          onPress={() => navigation.navigate('CreatePost')}
+        >
+          <Text style={styles.pillText}>{user.name}, bạn muốn chia sẻ gì?</Text>
         </Pressable>
       </View>
       <View style={styles.quickRow}>
-        <Pressable style={styles.quick} onPress={() => navigation.navigate('CreatePost')}>
-          <Ionicons name="image" size={20} color="#16a34a" />
-          <Text style={styles.quickText}>Ảnh</Text>
+        <Pressable
+          style={({ hovered, pressed }: any) => [
+            styles.quick,
+            webCursor,
+            hovered && styles.quickHover,
+            pressed && { opacity: 0.8 },
+          ]}
+          onPress={() => navigation.navigate('CreatePost')}
+        >
+          <Ionicons name="image-outline" size={20} color={COLORS.success} />
+          <Text style={styles.quickText}>Thêm ảnh</Text>
         </Pressable>
         <View style={styles.divider} />
-        <Pressable style={styles.quick} onPress={() => navigation.navigate('CreatePost')}>
-          <Ionicons name="pricetag" size={20} color="#2563eb" />
+        <Pressable
+          style={({ hovered, pressed }: any) => [
+            styles.quick,
+            webCursor,
+            hovered && styles.quickHover,
+            pressed && { opacity: 0.8 },
+          ]}
+          onPress={() => navigation.navigate('CreatePost')}
+        >
+          <Ionicons name="pricetag-outline" size={20} color={COLORS.primary} />
           <Text style={styles.quickText}>Gắn sản phẩm</Text>
         </Pressable>
       </View>
     </View>
   ) : (
-    <View style={styles.composer}>
-      <Text style={styles.guest}>Đăng nhập ở tab Cá nhân để đăng bài và thích bài viết</Text>
-    </View>
+    <Pressable
+      style={({ hovered }: any) => [styles.composer, styles.guestBox, webCursor, hovered && { borderColor: COLORS.primaryBorder }]}
+      onPress={() => navigation.navigate('Account')}
+    >
+      <Ionicons name="person-circle-outline" size={22} color={COLORS.primary} />
+      <Text style={styles.guest}>Đăng nhập ở tab Cá nhân để đăng bài và tương tác với cộng đồng</Text>
+    </Pressable>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#f0f2f5' }}>
+    <View style={styles.screen}>
       <FlatList
         data={posts}
         keyExtractor={(p) => p.id}
+        style={{ flex: 1, width: '100%' }}
         contentContainerStyle={[
-          { paddingBottom: 90 },
-          isWide && { maxWidth: 720, width: '100%', alignSelf: 'center' },
+          styles.listContent,
+          {
+            maxWidth: LAYOUT.maxFeed,
+            width: '100%',
+            alignSelf: 'center',
+            paddingHorizontal: gutter,
+          },
         ]}
         ListHeaderComponent={Composer}
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Ionicons name="chatbox-ellipses-outline" size={52} color="#bbb" />
-            <Text style={styles.empty}>Chưa có bài viết nào</Text>
-            <Text style={styles.emptySub}>Hãy là người đầu tiên chia sẻ!</Text>
-          </View>
+          <EmptyState
+            icon="chatbox-ellipses-outline"
+            title="Chưa có bài viết nào"
+            subtitle="Hãy là người đầu tiên chia sẻ trải nghiệm hoặc giới thiệu sản phẩm!"
+          />
         }
         renderItem={({ item }) => {
           const isAuthor = !!user && item.authorId === user.uid;
@@ -123,9 +172,14 @@ export default function SocialFeedScreen({ navigation }: any) {
         }}
       />
 
-      {user && (
-        <Pressable style={styles.fab} onPress={() => navigation.navigate('CreatePost')}>
-          <Ionicons name="add" size={30} color="#fff" />
+      {user && !isTablet && (
+        <Pressable
+          style={({ pressed }: any) => [styles.fab, webCursor, pressed && { opacity: 0.9 }]}
+          onPress={() => navigation.navigate('CreatePost')}
+          accessibilityRole="button"
+          accessibilityLabel="Tạo bài viết mới"
+        >
+          <Ionicons name="add" size={28} color={COLORS.white} />
         </Pressable>
       )}
     </View>
@@ -133,24 +187,103 @@ export default function SocialFeedScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  composer: {
-    backgroundColor: '#fff', margin: 10, borderRadius: 16, padding: 12,
-    elevation: 2, shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
+  loadingWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.bg,
   },
-  composerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pill: { flex: 1, backgroundColor: '#f0f2f5', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11 },
-  pillText: { color: '#666' },
-  quickRow: { flexDirection: 'row', marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e5e7eb' },
-  quick: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  quickText: { fontWeight: '600', color: '#444' },
-  divider: { width: StyleSheet.hairlineWidth, backgroundColor: '#e5e7eb' },
-  guest: { color: '#666', textAlign: 'center' },
-  emptyBox: { alignItems: 'center', marginTop: 50 },
-  empty: { marginTop: 10, fontSize: 16, fontWeight: '600', color: '#555' },
-  emptySub: { color: '#888', marginTop: 4 },
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  listContent: {
+    paddingTop: SPACING.md,
+    paddingBottom: 92,
+  },
+  composer: {
+    backgroundColor: COLORS.surface,
+    marginBottom: SPACING.md,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
+  },
+  composerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  pill: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceMuted,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 16,
+    minHeight: 42,
+    justifyContent: 'center',
+  },
+  pillText: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderColor: COLORS.surfaceMuted,
+    gap: 6,
+  },
+  quick: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 38,
+    borderRadius: RADIUS.md,
+  },
+  quickHover: {
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  quickText: {
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+    fontSize: 13,
+  },
+  divider: {
+    width: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: 4,
+  },
+  guestBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  guest: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
   fab: {
-    position: 'absolute', right: 18, bottom: 22, width: 56, height: 56, borderRadius: 28,
-    backgroundColor: '#2563eb', alignItems: 'center', justifyContent: 'center',
-    elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 },
+    position: 'absolute',
+    right: 18,
+    bottom: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
 });

@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, FlatList, Pressable, Image, ActivityIndicator,
-  TextInput, StyleSheet, useWindowDimensions,
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  Image,
+  ActivityIndicator,
+  TextInput,
+  StyleSheet,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { listenProducts, deleteProduct } from '../../service/productService';
@@ -11,10 +18,10 @@ import { formatPrice } from '../../utils/format';
 import { confirmAction, notify } from '../../utils/dialog';
 import AppButton from '../../components/AppButton';
 import FilterTabs from '../../components/FilterTabs';
+import EmptyState from '../../components/EmptyState';
 import { Product } from '../../types';
-
-const GAP = 10;
-const PAD = 10;
+import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING, webCursor } from '../../theme';
+import { useResponsive } from '../../utils/responsive';
 
 // Bỏ dấu tiếng Việt để tìm kiếm dễ hơn
 const norm = (s: string) =>
@@ -26,14 +33,17 @@ const norm = (s: string) =>
 
 export default function ProductListScreen({ navigation }: any) {
   const { user, role } = useAuth();
-  const { width } = useWindowDimensions();
+  const { width, isTablet, isDesktop, gutter } = useResponsive();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
 
-  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
-  const cardW = (width - PAD * 2 - GAP * (columns - 1)) / columns;
+  const columns = isDesktop ? 4 : isTablet ? 3 : 2;
+  const gap = isTablet ? 16 : 10;
+  const containerW = Math.min(width, LAYOUT.maxCatalog);
+  const cardW = Math.floor((containerW - gutter * 2 - gap * (columns - 1)) / columns);
+  const showSellerBar = can.manageProduct(role);
 
   useEffect(
     () =>
@@ -77,63 +87,115 @@ export default function ProductListScreen({ navigation }: any) {
       deleteProduct(p.id).catch((e) => notify('Không xóa được', e.message))
     );
 
-  if (loading) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (loading) {
+    return (
+      <View style={styles.loadingWrap}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
-      {/* Ô tìm kiếm */}
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color="#888" />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Tìm sản phẩm..."
-          placeholderTextColor="#999"
-          value={search}
-          onChangeText={setSearch}
-          returnKeyType="search"
-        />
-        {!!search && (
-          <Pressable onPress={() => setSearch('')} hitSlop={10}>
-            <Ionicons name="close-circle" size={18} color="#999" />
-          </Pressable>
-        )}
+      {/* Thanh tìm kiếm & thao tác người bán (căn giữa theo khung maxCatalog) */}
+      <View style={styles.topSurface}>
+        <View
+          style={[
+            styles.topBar,
+            { maxWidth: LAYOUT.maxCatalog, paddingHorizontal: gutter },
+            isTablet && styles.topBarWide,
+          ]}
+        >
+          <View style={[styles.searchBox, isTablet && { flex: 1 }]}>
+            <Ionicons name="search" size={18} color={COLORS.textMuted} />
+            <TextInput
+              style={[
+                styles.searchInput,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as any),
+              ]}
+              placeholder="Tìm sản phẩm..."
+              placeholderTextColor={COLORS.textMuted}
+              value={search}
+              onChangeText={setSearch}
+              returnKeyType="search"
+              accessibilityLabel="Tìm kiếm sản phẩm"
+            />
+            {!!search && (
+              <Pressable
+                onPress={() => setSearch('')}
+                hitSlop={10}
+                style={webCursor}
+                accessibilityLabel="Xóa từ khóa"
+              >
+                <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+              </Pressable>
+            )}
+          </View>
+
+          {showSellerBar && (
+            <View style={styles.sellerActions}>
+              <AppButton
+                title="Thêm sản phẩm"
+                icon="add-circle-outline"
+                size="sm"
+                onPress={() => navigation.navigate('AddProduct')}
+                style={styles.sellerBtn}
+              />
+              <AppButton
+                title="Nhập Excel"
+                icon="document-text-outline"
+                variant="outline"
+                size="sm"
+                onPress={() => navigation.navigate('ImportProducts')}
+                style={styles.sellerBtn}
+              />
+            </View>
+          )}
+        </View>
       </View>
 
       {/* Lọc theo danh mục */}
-      <FilterTabs tabs={categories} active={category} onChange={setCategory} />
+      <FilterTabs tabs={categories} active={category} onChange={setCategory} maxWidth={LAYOUT.maxCatalog} />
 
       <FlatList
-        key={columns} // đổi số cột thì phải tạo lại danh sách
+        key={columns}
         data={data}
         numColumns={columns}
         keyExtractor={(p) => p.id}
-        columnWrapperStyle={columns > 1 ? { gap: GAP, paddingHorizontal: PAD } : undefined}
-        contentContainerStyle={{ paddingTop: GAP, paddingBottom: 24 }}
-        ListHeaderComponent={
-          can.manageProduct(role) ? (
-            <View style={{ paddingHorizontal: PAD }}>
-              <AppButton title="+ Thêm sản phẩm" onPress={() => navigation.navigate('AddProduct')} />
-              <AppButton
-                title="Nhập sản phẩm từ Excel"
-                variant="outline"
-                onPress={() => navigation.navigate('ImportProducts')}
-              />
-            </View>
-          ) : undefined
-        }
+        style={{ flex: 1, width: '100%' }}
+        columnWrapperStyle={columns > 1 ? { gap } : undefined}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            maxWidth: LAYOUT.maxCatalog,
+            width: '100%',
+            alignSelf: 'center',
+            paddingHorizontal: gutter,
+            paddingTop: gap,
+          },
+        ]}
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Ionicons name="search-outline" size={48} color="#bbb" />
-            <Text style={styles.empty}>
-              {products.length === 0 ? 'Chưa có sản phẩm nào' : 'Không tìm thấy sản phẩm phù hợp'}
-            </Text>
-          </View>
+          <EmptyState
+            icon="bag-outline"
+            title={products.length === 0 ? 'Chưa có sản phẩm nào' : 'Không tìm thấy sản phẩm phù hợp'}
+            subtitle={
+              products.length > 0
+                ? 'Thử xóa bộ lọc hoặc tìm bằng từ khóa khác.'
+                : 'Sản phẩm mới từ người bán sẽ hiển thị tại đây.'
+            }
+          />
         }
         renderItem={({ item }) => {
           const soldOut = item.stock <= 0;
           return (
             <Pressable
-              style={[styles.card, { width: cardW }]}
+              style={({ hovered, pressed }: any) => [
+                styles.card,
+                webCursor,
+                { width: cardW, marginBottom: gap },
+                hovered && styles.cardHover,
+                pressed && { opacity: 0.92 },
+              ]}
               onPress={() => navigation.navigate('ProductDetail', { product: item })}
             >
               <View style={styles.imgWrap}>
@@ -141,7 +203,7 @@ export default function ProductListScreen({ navigation }: any) {
                   <Image source={{ uri: item.images[0] }} style={styles.img} resizeMode="cover" />
                 ) : (
                   <View style={[styles.img, styles.noImg]}>
-                    <Ionicons name="image-outline" size={34} color="#c4c4c4" />
+                    <Ionicons name="image-outline" size={32} color={COLORS.borderStrong} />
                   </View>
                 )}
 
@@ -154,14 +216,34 @@ export default function ProductListScreen({ navigation }: any) {
                 {canEdit(item) && (
                   <View style={styles.actions}>
                     <Pressable
-                      style={styles.actionBtn}
-                      hitSlop={6}
-                      onPress={() => navigation.navigate('AddProduct', { product: item })}
+                      style={({ hovered }: any) => [
+                        styles.actionBtn,
+                        webCursor,
+                        hovered && { backgroundColor: COLORS.primaryLight },
+                      ]}
+                      hitSlop={8}
+                      accessibilityLabel="Sửa sản phẩm"
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        navigation.navigate('AddProduct', { product: item });
+                      }}
                     >
-                      <Ionicons name="create-outline" size={16} color="#2563eb" />
+                      <Ionicons name="create-outline" size={16} color={COLORS.primary} />
                     </Pressable>
-                    <Pressable style={styles.actionBtn} hitSlop={6} onPress={() => onDelete(item)}>
-                      <Ionicons name="trash-outline" size={16} color="#e53935" />
+                    <Pressable
+                      style={({ hovered }: any) => [
+                        styles.actionBtn,
+                        webCursor,
+                        hovered && { backgroundColor: COLORS.dangerLight },
+                      ]}
+                      hitSlop={8}
+                      accessibilityLabel="Xóa sản phẩm"
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        onDelete(item);
+                      }}
+                    >
+                      <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
                     </Pressable>
                   </View>
                 )}
@@ -184,37 +266,151 @@ export default function ProductListScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f0f2f5' },
+  loadingWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.bg,
+  },
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  topSurface: {
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  topBar: {
+    width: '100%',
+    gap: 8,
+  },
+  topBarWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   searchBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#fff', margin: PAD, marginBottom: 0,
-    paddingHorizontal: 12, borderRadius: 22, height: 42,
-    borderWidth: 1, borderColor: '#e5e7eb',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.surfaceMuted,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    height: 42,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: COLORS.text,
+    paddingVertical: 0,
+  },
+  sellerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sellerBtn: {
+    marginVertical: 0,
+    flex: 1,
+    minWidth: 120,
+  },
+  listContent: {
+    paddingBottom: 28,
+  },
   card: {
-    backgroundColor: '#fff', borderRadius: 14, overflow: 'hidden', marginBottom: GAP,
-    elevation: 2, shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
   },
-  imgWrap: { width: '100%', aspectRatio: 1, backgroundColor: '#f3f4f6' },
-  img: { width: '100%', height: '100%' },
-  noImg: { alignItems: 'center', justifyContent: 'center' },
+  cardHover: {
+    borderColor: COLORS.primaryBorder,
+  },
+  imgWrap: {
+    width: '100%',
+    aspectRatio: 1,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  img: {
+    width: '100%',
+    height: '100%',
+  },
+  noImg: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   soldOut: {
-    position: 'absolute', left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(229,57,53,0.9)', paddingVertical: 4, alignItems: 'center',
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(220,38,38,0.9)',
+    paddingVertical: 5,
+    alignItems: 'center',
   },
-  soldOutText: { color: '#fff', fontWeight: '700', fontSize: 12 },
-  actions: { position: 'absolute', top: 6, right: 6, gap: 6 },
+  soldOutText: {
+    color: COLORS.white,
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  actions: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    gap: 6,
+  },
   actionBtn: {
-    width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.95)',
-    alignItems: 'center', justifyContent: 'center', elevation: 2,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  body: { padding: 10 },
-  name: { fontSize: 14, fontWeight: '600', lineHeight: 18, minHeight: 36, color: '#1f2937' },
-  price: { color: '#e53935', fontSize: 16, fontWeight: '700', marginTop: 4 },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 6 },
-  seller: { color: '#888', fontSize: 12, flex: 1 },
-  stock: { color: '#15803d', fontSize: 11, fontWeight: '600' },
-  emptyBox: { alignItems: 'center', marginTop: 60 },
-  empty: { color: '#666', marginTop: 8 },
+  body: {
+    padding: SPACING.md,
+  },
+  name: {
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
+    minHeight: 40,
+    color: COLORS.text,
+  },
+  price: {
+    color: COLORS.price,
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+    gap: 6,
+  },
+  seller: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    flex: 1,
+  },
+  stock: {
+    color: COLORS.success,
+    backgroundColor: COLORS.successLight,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+    fontSize: 11,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
 });

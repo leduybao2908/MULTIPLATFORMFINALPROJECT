@@ -1,16 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, FlatList, TextInput, Pressable, StyleSheet,
-  KeyboardAvoidingView, Platform,
+  View,
+  Text,
+  FlatList,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { ensureChat, getChatId, listenMessages, sendMessage } from '../../service/chatService';
 import { ChatMessage } from '../../types';
+import { COLORS, LAYOUT, RADIUS, SPACING, webCursor } from '../../theme';
+import { useResponsive } from '../../utils/responsive';
 
 export default function ChatRoomScreen({ route }: any) {
   const { otherId, otherName } = route.params;
   const { user } = useAuth();
+  const { isTablet } = useResponsive();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const listRef = useRef<FlatList<ChatMessage>>(null);
@@ -41,58 +50,149 @@ export default function ChatRoomScreen({ route }: any) {
     if (!t) return;
     setText('');
     try {
-await sendMessage(
-  chatId,
-  { uid: user.uid, name: user.name },
-  { uid: otherId, name: otherName },
-  t
-);    } catch (e: any) {
+      await sendMessage(
+        chatId,
+        { uid: user.uid, name: user.name },
+        { uid: otherId, name: otherName },
+        t
+      );
+    } catch (e: any) {
       console.warn('sendMessage', e.message);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
-    >
-      <FlatList
-        ref={listRef}
-        data={messages}
-        keyExtractor={(m) => m.id}
-        contentContainerStyle={{ padding: 12 }}
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-        renderItem={({ item }) => {
-          const mine = item.senderId === user.uid;
-          return (
-            <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-              <Text style={{ color: mine ? '#fff' : '#111' }}>{item.text}</Text>
-            </View>
-          );
-        }}
-      />
-      <View style={styles.inputRow}>
-        <TextInput
-          style={styles.input}
-          value={text}
-          onChangeText={setText}
-          placeholder="Nhập tin nhắn..."
-          placeholderTextColor="#999"
+    <View style={styles.outer}>
+      <KeyboardAvoidingView
+        style={[
+          styles.frame,
+          { maxWidth: LAYOUT.maxFeed },
+          isTablet && styles.frameWide,
+        ]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={90}
+      >
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          contentContainerStyle={styles.listContent}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+          renderItem={({ item }) => {
+            const mine = item.senderId === user.uid;
+            return (
+              <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+                <Text style={[styles.msgText, mine ? styles.mineText : styles.theirsText]}>
+                  {item.text}
+                </Text>
+              </View>
+            );
+          }}
         />
-        <Pressable onPress={onSend} style={styles.send}>
-          <Ionicons name="send" size={20} color="#fff" />
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
+        <View style={styles.inputRow}>
+          <TextInput
+            style={[
+              styles.input,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as any),
+            ]}
+            value={text}
+            onChangeText={setText}
+            placeholder="Nhập tin nhắn..."
+            placeholderTextColor={COLORS.textMuted}
+            returnKeyType="send"
+            onSubmitEditing={onSend}
+          />
+          <Pressable
+            onPress={onSend}
+            accessibilityRole="button"
+            accessibilityLabel="Gửi tin nhắn"
+            style={({ pressed, hovered }: any) => [
+              styles.send,
+              webCursor,
+              hovered && { backgroundColor: COLORS.primaryHover },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="send" size={18} color={COLORS.white} />
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bubble: { maxWidth: '78%', padding: 10, borderRadius: 14, marginVertical: 3 },
-  mine: { alignSelf: 'flex-end', backgroundColor: '#2563eb' },
-  theirs: { alignSelf: 'flex-start', backgroundColor: '#e5e7eb' },
-  inputRow: { flexDirection: 'row', padding: 8, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#ccc', backgroundColor: '#fff' },
-  input: { flex: 1, borderWidth: 1, borderColor: '#d1d5db', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
-  send: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#2563eb', alignItems: 'center', justifyContent: 'center' },
-});     
+  outer: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+  },
+  frame: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: COLORS.bg,
+  },
+  frameWide: {
+    backgroundColor: COLORS.surface,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: COLORS.border,
+  },
+  listContent: {
+    padding: SPACING.md,
+    gap: 6,
+  },
+  bubble: {
+    maxWidth: '78%',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADIUS.lg,
+  },
+  mine: {
+    alignSelf: 'flex-end',
+    backgroundColor: COLORS.primary,
+    borderBottomRightRadius: 4,
+  },
+  theirs: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderBottomLeftRadius: 4,
+  },
+  msgText: {
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  mineText: { color: COLORS.white },
+  theirsText: { color: COLORS.text },
+  inputRow: {
+    flexDirection: 'row',
+    padding: 10,
+    gap: 8,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  input: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontSize: 15,
+    minHeight: 42,
+    color: COLORS.text,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

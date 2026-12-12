@@ -5,9 +5,13 @@ import { can } from '../../utils/permissions';
 import { listenSellerOrders } from '../../service/orderService';
 import { formatPrice } from '../../utils/format';
 import { Order } from '../../types';
+import EmptyState from '../../components/EmptyState';
+import { CARD_SHADOW, COLORS, RADIUS, SPACING } from '../../theme';
+import { useResponsive } from '../../utils/responsive';
 
 export default function SellerStatsScreen() {
   const { user, role } = useAuth();
+  const { isTablet, gutter } = useResponsive();
   const [orders, setOrders] = useState<Order[]>([]);
 
   useEffect(() => {
@@ -41,23 +45,37 @@ export default function SellerStatsScreen() {
 
   if (!user || !can.manageProduct(role)) return null;
 
+  const cardWidth = isTablet ? '23.5%' : '48%';
+
   return (
-    <ScrollView contentContainerStyle={{ padding: 12 }}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.content,
+        { maxWidth: 920, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
+      ]}
+    >
       <View style={styles.grid}>
-        <Card label="Doanh thu" value={formatPrice(stats.revenue)} color="#e53935" />
-        <Card label="Đơn đã bán" value={String(stats.orderCount)} color="#2563eb" />
-        <Card label="Sản phẩm đã bán" value={String(stats.itemCount)} color="#15803d" />
-        <Card label="Đơn chờ xử lý" value={String(stats.pending)} color="#b45309" />
+        <Card label="Doanh thu" value={formatPrice(stats.revenue)} color={COLORS.price} width={cardWidth} />
+        <Card label="Đơn đã bán" value={String(stats.orderCount)} color={COLORS.primary} width={cardWidth} />
+        <Card label="Sản phẩm bán ra" value={String(stats.itemCount)} color={COLORS.success} width={cardWidth} />
+        <Card label="Đơn chờ xử lý" value={String(stats.pending)} color={COLORS.warning} width={cardWidth} />
       </View>
 
-      <Text style={styles.section}>Mặt hàng đã bán</Text>
+      <Text style={styles.section}>Mặt hàng bán chạy</Text>
       {stats.products.length === 0 ? (
-        <Text style={styles.empty}>Chưa bán được mặt hàng nào</Text>
+        <EmptyState
+          icon="bar-chart-outline"
+          title="Chưa bán được mặt hàng nào"
+          subtitle="Số liệu doanh thu và xếp hạng sản phẩm sẽ tự động cập nhật khi có đơn hàng."
+        />
       ) : (
         stats.products.map((p, i) => (
           <View key={p.id} style={styles.item}>
             <View style={styles.itemTop}>
-              <Text style={styles.rank}>{i + 1}</Text>
+              <View style={styles.rankBadge}>
+                <Text style={styles.rank}>{i + 1}</Text>
+              </View>
               <Text style={styles.itemName} numberOfLines={2}>{p.name}</Text>
               <Text style={styles.itemQty}>{p.qty} đã bán</Text>
             </View>
@@ -72,28 +90,69 @@ export default function SellerStatsScreen() {
   );
 }
 
-function Card({ label, value, color }: { label: string; value: string; color: string }) {
+function Card({
+  label,
+  value,
+  color,
+  width,
+}: {
+  label: string;
+  value: string;
+  color: string;
+  width: `${number}%`;
+}) {
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { width }]}>
       <Text style={styles.cardLabel}>{label}</Text>
-      <Text style={[styles.cardValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={[styles.cardValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  card: { width: '48%', backgroundColor: '#fff', borderRadius: 12, padding: 14, elevation: 1 },
-  cardLabel: { color: '#666' },
-  cardValue: { fontSize: 22, fontWeight: '700', marginTop: 6 },
-  section: { fontSize: 18, fontWeight: '700', marginTop: 20, marginBottom: 8 },
-  empty: { color: '#666', textAlign: 'center', marginTop: 20 },
-  item: { backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 8 },
-  itemTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rank: { width: 24, fontWeight: '700', color: '#2563eb' },
-  itemName: { flex: 1, fontWeight: '600' },
-  itemQty: { color: '#444', fontWeight: '600' },
-  barBg: { height: 8, backgroundColor: '#e5e7eb', borderRadius: 4, marginTop: 8 },
-  bar: { height: 8, backgroundColor: '#2563eb', borderRadius: 4 },
-  revenue: { color: '#e53935', marginTop: 6 },
+  screen: { flex: 1, backgroundColor: COLORS.bg },
+  content: { paddingVertical: SPACING.lg, paddingBottom: 32 },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
+  },
+  cardLabel: { color: COLORS.textMuted, fontSize: 13, fontWeight: '600' },
+  cardValue: { fontSize: 22, fontWeight: '800', marginTop: 8, fontVariant: ['tabular-nums'] },
+  section: { fontSize: 17, fontWeight: '700', color: COLORS.text, marginTop: 24, marginBottom: 10 },
+  item: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
+  },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rankBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rank: { fontWeight: '700', fontSize: 12, color: COLORS.primary },
+  itemName: { flex: 1, fontWeight: '600', color: COLORS.text, fontSize: 14 },
+  itemQty: { color: COLORS.textSecondary, fontWeight: '600', fontSize: 13, fontVariant: ['tabular-nums'] },
+  barBg: { height: 8, backgroundColor: COLORS.surfaceMuted, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
+  bar: { height: 8, backgroundColor: COLORS.primary, borderRadius: 4 },
+  revenue: { color: COLORS.price, marginTop: 8, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

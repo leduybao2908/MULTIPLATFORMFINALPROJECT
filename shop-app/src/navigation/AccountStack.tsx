@@ -9,13 +9,14 @@ import AdminSellersScreen from '../screens/admin/AdminSellersScreen';
 import MyOrdersScreen from '../screens/orders/MyOrdersScreen';
 import SellerOrdersScreen from '../screens/orders/SellerOrdersScreen';
 import SellerStatsScreen from '../screens/orders/SellerStatsScreen';
+import { HEADER_OPTIONS } from '../theme';
 
 const Stack = createNativeStackNavigator();
 
 export default function AccountStack() {
   const { user, role } = useAuth();
   return (
-    <Stack.Navigator>
+    <Stack.Navigator screenOptions={HEADER_OPTIONS}>
       {user ? (
         <>
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Cá nhân' }} />

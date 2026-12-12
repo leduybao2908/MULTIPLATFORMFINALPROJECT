@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { ScrollView, View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../utils/permissions';
 import { addProduct, updateProduct } from '../../service/productService';
@@ -8,12 +9,15 @@ import { notify } from '../../utils/dialog';
 import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import { Product } from '../../types';
+import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING, webCursor } from '../../theme';
+import { useResponsive } from '../../utils/responsive';
 
 const MAX_IMAGES = 3;
 
 export default function AddProductScreen({ navigation, route }: any) {
   const editing: Product | undefined = route.params?.product;
   const { user, role } = useAuth();
+  const { gutter } = useResponsive();
 
   const [name, setName] = useState(editing?.name ?? '');
   const [price, setPrice] = useState(editing ? String(editing.price) : '');
@@ -84,47 +88,137 @@ export default function AddProductScreen({ navigation, route }: any) {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
-      <AppInput placeholder="Tên sản phẩm" value={name} onChangeText={setName} />
-      <AppInput placeholder="Giá (VNĐ)" value={price} onChangeText={setPrice} keyboardType="numeric" />
-      <AppInput placeholder="Số lượng tồn kho" value={stock} onChangeText={setStock} keyboardType="numeric" />
-      <AppInput placeholder="Danh mục" value={category} onChangeText={setCategory} />
-      <AppInput
-        placeholder="Mô tả"
-        value={description}
-        onChangeText={setDescription}
-        multiline
-        style={{ minHeight: 90, textAlignVertical: 'top' }}
-      />
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.content,
+        { maxWidth: LAYOUT.maxForm, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
+      ]}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.card}>
+        <AppInput label="Tên sản phẩm" placeholder="Ví dụ: Áo thun cotton" value={name} onChangeText={setName} />
 
-      <Text style={styles.label}>Ảnh sản phẩm ({images.length}/{MAX_IMAGES})</Text>
-      {images.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}>
-          {images.map((uri, i) => (
-            <View key={i} style={styles.thumbWrap}>
-              <Image source={{ uri }} style={styles.thumb} />
-              <Pressable style={styles.remove} onPress={() => setImages(images.filter((_, j) => j !== i))}>
-                <Text style={styles.removeText}>×</Text>
-              </Pressable>
-            </View>
-          ))}
-        </ScrollView>
-      )}
-      <AppButton title="Chọn ảnh từ thư viện" variant="outline" onPress={addFromLibrary} loading={picking} />
-      <AppInput placeholder="Hoặc dán link ảnh (tùy chọn)" value={imageUrl} onChangeText={setImageUrl} autoCapitalize="none" />
+        <View style={styles.row2}>
+          <AppInput
+            label="Giá bán (VNĐ)"
+            placeholder="150000"
+            value={price}
+            onChangeText={setPrice}
+            keyboardType="numeric"
+            containerStyle={{ flex: 1 }}
+          />
+          <AppInput
+            label="Tồn kho"
+            placeholder="10"
+            value={stock}
+            onChangeText={setStock}
+            keyboardType="numeric"
+            containerStyle={{ flex: 1 }}
+          />
+        </View>
 
-      <AppButton title={editing ? 'Lưu thay đổi' : 'Đăng sản phẩm'} onPress={onSubmit} loading={loading} />
+        <AppInput label="Danh mục" placeholder="Thời trang, Điện tử..." value={category} onChangeText={setCategory} />
+        <AppInput
+          label="Mô tả chi tiết"
+          placeholder="Thông tin chất liệu, kích thước, bảo hành..."
+          value={description}
+          onChangeText={setDescription}
+          multiline
+          style={{ minHeight: 96, textAlignVertical: 'top' }}
+        />
+
+        <Text style={styles.label}>Ảnh sản phẩm ({images.length}/{MAX_IMAGES})</Text>
+        {images.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbStrip}>
+            {images.map((uri, i) => (
+              <View key={i} style={styles.thumbWrap}>
+                <Image source={{ uri }} style={styles.thumb} />
+                <Pressable
+                  style={[styles.remove, webCursor]}
+                  hitSlop={8}
+                  accessibilityLabel="Xóa ảnh"
+                  onPress={() => setImages(images.filter((_, j) => j !== i))}
+                >
+                  <Ionicons name="close" size={14} color={COLORS.white} />
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
+        )}
+        <AppButton
+          title="Chọn ảnh từ thư viện"
+          icon="images-outline"
+          variant="outline"
+          onPress={addFromLibrary}
+          loading={picking}
+        />
+        <AppInput
+          label="Hoặc dán link ảnh (tùy chọn)"
+          placeholder="https://..."
+          value={imageUrl}
+          onChangeText={setImageUrl}
+          autoCapitalize="none"
+        />
+
+        <View style={{ marginTop: SPACING.sm }}>
+          <AppButton
+            title={editing ? 'Lưu thay đổi' : 'Đăng sản phẩm'}
+            icon="checkmark-outline"
+            onPress={onSubmit}
+            loading={loading}
+          />
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { fontWeight: '600', marginTop: 8 },
-  thumbWrap: { marginRight: 10 },
-  thumb: { width: 90, height: 90, borderRadius: 8, backgroundColor: '#eee' },
-  remove: {
-    position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11,
-    backgroundColor: '#e53935', alignItems: 'center', justifyContent: 'center',
+  screen: { flex: 1, backgroundColor: COLORS.bg },
+  content: { paddingVertical: SPACING.lg, paddingBottom: 32 },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
   },
-  removeText: { color: '#fff', fontWeight: '700', lineHeight: 18 },
+  row2: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  thumbStrip: {
+    paddingVertical: 6,
+    gap: 10,
+  },
+  thumbWrap: {
+    position: 'relative',
+    marginRight: 6,
+  },
+  thumb: {
+    width: 88,
+    height: 88,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  remove: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

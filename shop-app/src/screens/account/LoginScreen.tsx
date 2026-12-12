@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import { authErrorMessage } from '../../utils/errors';
+import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING } from '../../theme';
 
 export default function LoginScreen({ navigation }: any) {
   const { login } = useAuth();
@@ -26,25 +28,82 @@ export default function LoginScreen({ navigation }: any) {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Chào mừng trở lại</Text>
-      <AppInput
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-      <AppInput placeholder="Mật khẩu" value={password} onChangeText={setPassword} secureTextEntry />
-      <AppButton title="Đăng nhập" onPress={onSubmit} loading={loading} />
-      <AppButton title="Chưa có tài khoản? Đăng ký" variant="outline" onPress={() => navigation.navigate('Register')} />
-      <Text style={styles.hint}>Bạn vẫn có thể xem sản phẩm ở tab Mua sắm mà không cần đăng nhập.</Text>
-    </View>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.outer}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.card}>
+        <View style={styles.logoBadge}>
+          <Ionicons name="storefront" size={28} color={COLORS.primary} />
+        </View>
+        <Text style={styles.title}>Chào mừng trở lại</Text>
+        <Text style={styles.sub}>Đăng nhập để mua hàng, nhắn tin và quản lý đơn</Text>
+
+        <AppInput
+          label="Email"
+          placeholder="you@example.com"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+        <AppInput
+          label="Mật khẩu"
+          placeholder="Nhập mật khẩu"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          returnKeyType="done"
+          onSubmitEditing={onSubmit}
+        />
+
+        <View style={{ marginTop: SPACING.sm }}>
+          <AppButton title="Đăng nhập" icon="log-in-outline" onPress={onSubmit} loading={loading} />
+          <AppButton
+            title="Chưa có tài khoản? Đăng ký"
+            variant="outline"
+            onPress={() => navigation.navigate('Register')}
+          />
+        </View>
+
+        <Text style={styles.hint}>
+          Bạn vẫn có thể xem sản phẩm ở tab Mua sắm mà không cần đăng nhập.
+        </Text>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 16, textAlign: 'center' },
-  hint: { marginTop: 16, color: '#666', textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: COLORS.bg },
+  outer: {
+    flexGrow: 1,
+    padding: SPACING.lg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  card: {
+    width: '100%',
+    maxWidth: LAYOUT.maxAuth,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.xxl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...CARD_SHADOW,
+  },
+  logoBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: SPACING.md,
+  },
+  title: { fontSize: 22, fontWeight: '800', color: COLORS.text, textAlign: 'center' },
+  sub: { fontSize: 13, color: COLORS.textMuted, textAlign: 'center', marginTop: 4, marginBottom: SPACING.lg },
+  hint: { marginTop: SPACING.md, color: COLORS.textMuted, textAlign: 'center', fontSize: 12, lineHeight: 18 },
 });

@@ -1,17 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { Image, Pressable, View, StyleSheet } from 'react-native';
+import { COLORS, RADIUS, webCursor } from '../theme';
+import { useResponsive } from '../utils/responsive';
 
 type Props = { uri: string; onPress: () => void };
 
-const SIDE_MARGIN = 20; // lề ngoài của thẻ bài viết
-const CARD_PADDING = 28; // padding trong thẻ
-const WIDTH_RATIO = 0.7; // tỉ lệ chiều ngang ảnh so với khung bài
-const MAX_IMAGE_WIDTH = 380; // mobile
-const MAX_IMAGE_WIDTH_WIDE = 300; // web / màn hình rộng — ảnh nhỏ hơn
-
 export default function PostImage({ uri, onPress }: Props) {
-  const { width: screenW } = useWindowDimensions();
-  const [ratio, setRatio] = useState(4 / 3); // rộng / cao
+  const { width: screenW, isTablet } = useResponsive();
+  const [ratio, setRatio] = useState(4 / 3);
 
   useEffect(() => {
     let alive = true;
@@ -27,16 +23,22 @@ export default function PostImage({ uri, onPress }: Props) {
     };
   }, [uri]);
 
-  const inner = Math.min(screenW, 600) - SIDE_MARGIN - CARD_PADDING;
-  const maxWidth = screenW >= 768 ? MAX_IMAGE_WIDTH_WIDE : MAX_IMAGE_WIDTH;
-  const width = Math.min(inner * WIDTH_RATIO, maxWidth);
-
-  // Giới hạn chiều cao để ảnh quá dài/quá bẹt không phá bố cục
-  const height = Math.min(Math.max(width / ratio, width * 0.55), width * 1.5);
+  const cardInner = Math.min(screenW, 760) - (isTablet ? 40 : 24) - 32;
+  const maxWidth = Math.min(cardInner, 540);
+  const height = Math.min(Math.max(maxWidth / ratio, 180), 400);
 
   return (
     <View style={styles.wrap}>
-      <Pressable onPress={onPress} style={{ width, height }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="imagebutton"
+        accessibilityLabel="Xem ảnh phóng to"
+        style={({ pressed }) => [
+          styles.pressable,
+          webCursor,
+          { maxWidth, height, opacity: pressed ? 0.92 : 1 },
+        ]}
+      >
         <Image source={{ uri }} style={styles.img} resizeMode="contain" />
       </Pressable>
     </View>
@@ -46,11 +48,16 @@ export default function PostImage({ uri, onPress }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
-    marginTop: 10,
-    borderRadius: 12,
-    backgroundColor: '#f3f4f6',
-    paddingVertical: 6,
+    marginTop: 12,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceMuted,
     overflow: 'hidden',
   },
-  img: { width: '100%', height: '100%', borderRadius: 8 },
+  pressable: {
+    width: '100%',
+  },
+  img: {
+    width: '100%',
+    height: '100%',
+  },
 });
