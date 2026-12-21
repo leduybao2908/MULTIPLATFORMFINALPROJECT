@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, FlatList, Alert, StyleSheet } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, FlatList, Alert, StyleSheet, Text } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { listenBuyerOrders, updateOrderStatus } from '../../service/orderService';
 import { ORDER_STATUS, STATUS_ORDER } from '../../utils/orderStatus';
@@ -7,33 +7,64 @@ import OrderCard from '../../components/OrderCard';
 import FilterTabs from '../../components/FilterTabs';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
+import { SkeletonList } from '../../components/Skeleton';
 import { Order } from '../../types';
-import { COLORS, LAYOUT, SPACING } from '../../theme';
+import { COLORS, LAYOUT, SPACING, TYPO } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
 
-export default function MyOrdersScreen() {
+export default function MyOrdersScreen({ route, navigation }: any) {
   const { user } = useAuth();
   const { gutter } = useResponsive();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [tab, setTab] = useState('all');
+  const [userTab, setUserTab] = useState('all');
   const [busy, setBusy] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const listRef = useRef<FlatList<Order>>(null);
+  const uid = user?.uid;
+  const focusOrderId: string | undefined = route.params?.focusOrderId;
 
   useEffect(() => {
-    if (!user) return;
-    return listenBuyerOrders(user.uid, setOrders);
-  }, [user?.uid]);
+    if (!uid) return;
+    return listenBuyerOrders(uid, (list) => {
+      setOrders(list);
+      setLoaded(true);
+    });
+  }, [uid]);
+
+  // Mở từ thông báo thì ưu tiên tab chứa đơn đó
+  const focused = focusOrderId ? orders.find((o) => o.id === focusOrderId) : undefined;
+  const tab = focused ? focused.status : userTab;
+  const data = tab === 'all' ? orders : orders.filter((o) => o.status === tab);
+  const focusIndex = focused ? data.findIndex((o) => o.id === focused.id) : -1;
+
+  const tabs = useMemo(
+    () => [
+      { key: 'all', label: 'Tất cả', count: orders.length },
+      ...STATUS_ORDER.map((s) => ({
+        key: s,
+        label: ORDER_STATUS[s].label,
+        count: orders.filter((o) => o.status === s).length,
+      })),
+    ],
+    [orders]
+  );
+
+  useEffect(() => {
+    if (!focusOrderId || focusIndex < 0) return;
+    const scroll = setTimeout(() => {
+      setHighlight(focusOrderId);
+      listRef.current?.scrollToIndex({ index: focusIndex, animated: true, viewPosition: 0.15 });
+      navigation.setParams({ focusOrderId: undefined });
+    }, 160);
+    const clear = setTimeout(() => setHighlight(null), 3400);
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(clear);
+    };
+  }, [focusOrderId, focusIndex, navigation]);
 
   if (!user) return null;
-
-  const tabs = [
-    { key: 'all', label: 'Tất cả', count: orders.length },
-    ...STATUS_ORDER.map((s) => ({
-      key: s,
-      label: ORDER_STATUS[s].label,
-      count: orders.filter((o) => o.status === s).length,
-    })),
-  ];
-  const data = tab === 'all' ? orders : orders.filter((o) => o.status === tab);
 
   const received = async (o: Order) => {
     try {
@@ -48,40 +79,73 @@ export default function MyOrdersScreen() {
 
   return (
     <View style={styles.screen}>
-      <FilterTabs tabs={tabs} active={tab} onChange={setTab} maxWidth={LAYOUT.maxFeed} />
-      <FlatList
-        data={data}
-        keyExtractor={(o) => o.id}
-        style={{ flex: 1, width: '100%' }}
-        contentContainerStyle={[
-          styles.listContent,
-          { maxWidth: LAYOUT.maxFeed, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
-        ]}
-        ListEmptyComponent={
-          <EmptyState
-            icon="bag-outline"
-            title="Chưa có đơn hàng nào"
-            subtitle="Các đơn hàng bạn đã đặt sẽ được cập nhật trạng thái tại đây."
-          />
-        }
-        renderItem={({ item }) => (
-          <OrderCard order={item} viewer="buyer">
-            {item.status === 'shipping' && (
-              <AppButton
-                title="Đã nhận hàng"
-                icon="checkmark-done-outline"
-                onPress={() => received(item)}
-                loading={busy === item.id}
-              />
-            )}
-          </OrderCard>
-        )}
+      <View style={[styles.header, { maxWidth: LAYOUT.maxFeed, paddingHorizontal: gutter }]}>
+        <Text style={styles.eyebrow}>Tài khoản</Text>
+        <Text style={styles.title}>Đơn mua</Text>
+      </View>
+
+      <FilterTabs
+        tabs={tabs}
+        active={tab}
+        onChange={(key) => {
+          setUserTab(key);
+          if (focusOrderId) navigation.setParams({ focusOrderId: undefined });
+        }}
+        maxWidth={LAYOUT.maxFeed}
       />
+
+      {!loaded ? (
+        <View style={[styles.skeleton, { paddingHorizontal: gutter }]}>
+          <SkeletonList rows={3} />
+        </View>
+      ) : (
+        <FlatList
+          ref={listRef}
+          data={data}
+          keyExtractor={(o) => o.id}
+          style={{ flex: 1, width: '100%' }}
+          onScrollToIndexFailed={({ index }) => {
+            listRef.current?.scrollToOffset({ offset: index * 240, animated: true });
+          }}
+          contentContainerStyle={[
+            styles.listContent,
+            { maxWidth: LAYOUT.maxFeed, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
+          ]}
+          ListEmptyComponent={
+            <EmptyState
+              icon="bag-outline"
+              title={orders.length === 0 ? 'Chưa có đơn hàng' : 'Không có đơn ở mục này'}
+              subtitle={
+                orders.length === 0
+                  ? 'Đơn bạn đặt sẽ xuất hiện ở đây kèm trạng thái giao hàng.'
+                  : 'Chọn tab khác để xem các đơn còn lại.'
+              }
+            />
+          }
+          renderItem={({ item }) => (
+            <OrderCard order={item} viewer="buyer" highlight={item.id === highlight}>
+              {item.status === 'shipping' && (
+                <AppButton
+                  title="Đã nhận hàng"
+                  icon="checkmark-done-outline"
+                  size="sm"
+                  onPress={() => received(item)}
+                  loading={busy === item.id}
+                />
+              )}
+            </OrderCard>
+          )}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  listContent: { paddingVertical: SPACING.md, paddingBottom: 32 },
+  header: { width: '100%', alignSelf: 'center', paddingTop: SPACING.lg, paddingBottom: SPACING.md },
+  eyebrow: { ...TYPO.sectionLabel, color: COLORS.primary, marginBottom: 4 },
+  title: { ...TYPO.display, fontSize: 24 },
+  skeleton: { flex: 1, width: '100%', maxWidth: LAYOUT.maxFeed, alignSelf: 'center' },
+  listContent: { paddingVertical: SPACING.md, paddingBottom: 36 },
 });

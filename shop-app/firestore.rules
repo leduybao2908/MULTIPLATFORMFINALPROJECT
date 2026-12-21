@@ -1,0 +1,144 @@
+rules_version = '2';
+
+// Firestore Security Rules cho shop-app.
+// Deploy: firebase deploy --only firestore:rules
+// (cần firebase.json trỏ tới file này).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSeller() {
+      return signedIn() && profile().role in ['seller', 'admin'];
+    }
+
+    function notBanned() {
+      return signedIn() && profile().isBanned != true;
+    }
+
+    // Hồ sơ người dùng
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isSelf(uid);
+      // Tự sửa hồ sơ của mình: được gửi yêu cầu mở gian hàng (pending) hoặc hủy,
+      // nhưng không được tự nâng quyền, không tự duyệt, không tự bỏ chặn.
+      allow update: if isAdmin()
+        || (isSelf(uid)
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.isBanned == resource.data.isBanned
+            && (request.resource.data.sellerStatus == resource.data.sellerStatus
+                || (resource.data.sellerStatus in ['none', 'pending']
+                    && request.resource.data.sellerStatus in ['none', 'pending'])));
+      allow delete: if isAdmin();
+    }
+
+    // Sản phẩm
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if notBanned() && isSeller()
+        && request.resource.data.sellerId == request.auth.uid;
+      allow update: if isAdmin()
+        || (notBanned() && isSeller()
+            && resource.data.sellerId == request.auth.uid
+            && request.resource.data.sellerId == resource.data.sellerId)
+        // Người mua cập nhật được điểm đánh giá tổng hợp sau khi gửi review
+        || (notBanned()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['ratingAvg', 'ratingCount']));
+      allow delete: if isAdmin() || (notBanned() && isSeller()
+        && resource.data.sellerId == request.auth.uid);
+    }
+
+    // Giỏ hàng: mỗi người chỉ đọc/ghi giỏ của chính mình
+    match /carts/{uid} {
+      allow read, write: if isSelf(uid);
+    }
+
+    // Đơn hàng
+    match /orders/{orderId} {
+      allow read: if isAdmin()
+        || (signedIn()
+            && (resource.data.buyerId == request.auth.uid
+                || resource.data.sellerId == request.auth.uid));
+      allow create: if notBanned()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      // Chỉ đổi trạng thái, không đổi người mua/người bán/giỏ hàng
+      allow update: if isAdmin()
+        || (notBanned()
+            && (resource.data.buyerId == request.auth.uid
+                || resource.data.sellerId == request.auth.uid)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'statusHistory', 'updatedAt']));
+      allow delete: if isAdmin();
+    }
+
+    // Đánh giá: mỗi người mua 1 đánh giá/sản phẩm, sửa được đánh giá của mình
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if notBanned()
+        && request.resource.data.buyerId == request.auth.uid
+        && reviewId == request.resource.data.productId + '_' + request.auth.uid;
+      allow update: if notBanned()
+        && resource.data.buyerId == request.auth.uid
+        && request.resource.data.buyerId == resource.data.buyerId
+        && request.resource.data.productId == resource.data.productId;
+      allow delete: if isAdmin();
+    }
+
+    // Hội thoại
+    match /chats/{chatId} {
+      allow read, update: if signedIn()
+        && request.auth.uid in resource.data.participants;
+      allow create: if notBanned()
+        && request.auth.uid in request.resource.data.participants;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if notBanned()
+          && request.resource.data.senderId == request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Bài đăng cộng đồng
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if notBanned() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isAdmin()
+        || (notBanned() && resource.data.authorId == request.auth.uid);
+      // Thích / bỏ thích: chỉ thay đổi mảng likedBy
+      allow update: if notBanned()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']);
+      allow delete: if isAdmin() || (notBanned() && resource.data.authorId == request.auth.uid);
+    }
+
+    // Thông báo: chỉ chủ sở hữu đọc, người dùng đã đăng nhập được tạo cho người khác
+    match /notifications/{notificationId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if notBanned() && request.resource.data.userId is string;
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isAdmin();
+    }
+  }
+}

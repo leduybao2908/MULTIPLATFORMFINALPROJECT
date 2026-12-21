@@ -22,7 +22,7 @@ import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
 import { Post, PostProduct, Product } from '../../types';
-import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING, webCursor } from '../../theme';
+import { COLORS, LAYOUT, RADIUS, SPACING, TYPO, webCursor } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
 
 const toPostProduct = (p: Product): PostProduct => ({
@@ -38,10 +38,13 @@ export default function CreatePostScreen({ navigation, route }: any) {
   const { gutter, isTablet } = useResponsive();
   const insets = useSafeAreaInsets();
 
+  // Lấy sản phẩm chia sẻ ngay khi khởi tạo state để không cần setState trong effect
+  const sharedProduct: Product | undefined = route.params?.product;
+
   const [text, setText] = useState(editing?.text ?? '');
   const [imageUrl, setImageUrl] = useState(editing?.imageUrl ?? '');
   const [product, setProduct] = useState<PostProduct | null>(
-    editing?.product ?? (route.params?.product ? toPostProduct(route.params.product) : null)
+    editing?.product ?? (sharedProduct ? toPostProduct(sharedProduct) : null)
   );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
@@ -49,12 +52,7 @@ export default function CreatePostScreen({ navigation, route }: any) {
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: editing ? 'Sửa bài viết' : 'Tạo bài viết' });
-  }, [editing]);
-
-  // Khi mở từ nút "Chia sẻ" ở trang sản phẩm
-  useEffect(() => {
-    if (!editing && route.params?.product) setProduct(toPostProduct(route.params.product));
-  }, [route.params?.product]);
+  }, [editing, navigation]);
 
   useEffect(() => listenProducts(setProducts), []);
 
@@ -65,13 +63,15 @@ export default function CreatePostScreen({ navigation, route }: any) {
       const [uri] = await pickImages(1);
       if (uri) setImageUrl(uri);
     } catch (e: any) {
-      notify('Lỗi', e.message);
+      notify('Không chọn được ảnh', e.message);
     }
   };
 
+  const canSubmit = !!text.trim() || !!product || !!imageUrl.trim();
+
   const onSubmit = async () => {
-    if (!text.trim() && !product && !imageUrl.trim()) {
-      return notify('Bài viết trống', 'Hãy nhập nội dung, ảnh hoặc gắn sản phẩm.');
+    if (!canSubmit) {
+      return notify('Bài viết trống', 'Nhập nội dung, ảnh hoặc gắn sản phẩm.');
     }
     try {
       setLoading(true);
@@ -94,7 +94,7 @@ export default function CreatePostScreen({ navigation, route }: any) {
       }
       navigation.navigate('SocialFeed');
     } catch (e: any) {
-      notify('Lỗi', e.message);
+      notify('Không đăng được', e.message);
     } finally {
       setLoading(false);
     }
@@ -109,45 +109,54 @@ export default function CreatePostScreen({ navigation, route }: any) {
       ]}
       keyboardShouldPersistTaps="handled"
     >
+      <View style={styles.head}>
+        <Text style={styles.eyebrow}>{editing ? 'Chỉnh sửa' : 'Chia sẻ'}</Text>
+        <Text style={styles.title}>{editing ? 'Sửa bài viết' : 'Bài viết mới'}</Text>
+      </View>
+
       <View style={styles.box}>
         <View style={styles.who}>
-          <Avatar name={user.name} size={42} />
-          <View>
-            <Text style={styles.whoName}>{user.name}</Text>
-            <Text style={styles.whoSub}>Bài viết công khai</Text>
+          <Avatar name={user.name} uri={user.avatar || undefined} size={38} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.whoName} numberOfLines={1}>{user.name}</Text>
+            <Text style={styles.whoSub}>Hiển thị công khai</Text>
           </View>
         </View>
 
         <AppInput
-          placeholder="Bạn đang nghĩ gì? Chia sẻ cảm nhận hoặc giới thiệu sản phẩm..."
+          placeholder="Bạn đang nghĩ gì? Chia sẻ trải nghiệm hoặc giới thiệu sản phẩm…"
           value={text}
           onChangeText={setText}
           multiline
           style={styles.textInput}
         />
 
-        {imageUrl ? (
+        <Text style={styles.counter}>{text.trim().length} ký tự</Text>
+
+        {!!imageUrl && (
           <View style={styles.imgWrap}>
             <Image source={{ uri: imageUrl }} style={styles.preview} resizeMode="cover" />
             <Pressable
-              style={[styles.imgRemove, webCursor]}
+              style={({ hovered }: any) => [styles.imgRemove, webCursor, hovered && { backgroundColor: COLORS.danger }]}
               onPress={() => setImageUrl('')}
               hitSlop={8}
               accessibilityLabel="Gỡ ảnh"
             >
-              <Ionicons name="close" size={18} color={COLORS.white} />
+              <Ionicons name="close" size={15} color={COLORS.white} />
             </Pressable>
           </View>
-        ) : null}
+        )}
 
-        {product ? (
+        {!!product && (
           <View style={styles.selected}>
             {product.image ? (
               <Image source={{ uri: product.image }} style={styles.thumb} />
             ) : (
-              <View style={[styles.thumb, { backgroundColor: COLORS.surfaceMuted }]} />
+              <View style={[styles.thumb, styles.thumbEmpty]}>
+                <Ionicons name="pricetag-outline" size={16} color={COLORS.borderStrong} />
+              </View>
             )}
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.pName} numberOfLines={2}>{product.name}</Text>
               <Text style={styles.pPrice}>{formatPrice(product.price)}</Text>
             </View>
@@ -157,40 +166,51 @@ export default function CreatePostScreen({ navigation, route }: any) {
               style={webCursor}
               accessibilityLabel="Bỏ gắn sản phẩm"
             >
-              <Ionicons name="close-circle" size={24} color={COLORS.textMuted} />
+              <Ionicons name="close-circle" size={21} color={COLORS.textMuted} />
             </Pressable>
           </View>
-        ) : null}
+        )}
 
         <View style={styles.attachRow}>
           {!imageUrl && (
-            <AppButton
-              title="Thêm ảnh"
-              icon="image-outline"
-              variant="outline"
-              size="sm"
+            <Pressable
               onPress={choosePhoto}
-              style={{ flex: 1 }}
-            />
+              style={({ hovered, pressed }: any) => [
+                styles.attachBtn,
+                webCursor,
+                hovered && styles.attachBtnHover,
+                pressed && { transform: [{ scale: 0.98 }] },
+              ]}
+              accessibilityRole="button"
+            >
+              <Ionicons name="image-outline" size={16} color={COLORS.textSecondary} />
+              <Text style={styles.attachText}>Ảnh</Text>
+            </Pressable>
           )}
           {!product && (
-            <AppButton
-              title="Gắn sản phẩm"
-              icon="pricetag-outline"
-              variant="outline"
-              size="sm"
+            <Pressable
               onPress={() => setPickerOpen(true)}
-              style={{ flex: 1 }}
-            />
+              style={({ hovered, pressed }: any) => [
+                styles.attachBtn,
+                webCursor,
+                hovered && styles.attachBtnHover,
+                pressed && { transform: [{ scale: 0.98 }] },
+              ]}
+              accessibilityRole="button"
+            >
+              <Ionicons name="pricetag-outline" size={16} color={COLORS.textSecondary} />
+              <Text style={styles.attachText}>Sản phẩm</Text>
+            </Pressable>
           )}
         </View>
       </View>
 
       <AppButton
         title={editing ? 'Lưu thay đổi' : 'Đăng bài'}
-        icon="send-outline"
+        icon="arrow-forward"
         onPress={onSubmit}
         loading={loading}
+        disabled={!canSubmit}
       />
 
       <Modal
@@ -202,24 +222,32 @@ export default function CreatePostScreen({ navigation, route }: any) {
         <View style={isTablet ? styles.modalBackdrop : [styles.modalFull, { paddingTop: insets.top }]}>
           <View style={isTablet ? styles.modalDialog : styles.modalFull}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Chọn sản phẩm gắn kèm</Text>
-              <Pressable onPress={() => setPickerOpen(false)} hitSlop={10} style={webCursor}>
-                <Text style={styles.link}>Đóng</Text>
+              <Text style={styles.modalTitle}>Gắn sản phẩm</Text>
+              <Pressable
+                onPress={() => setPickerOpen(false)}
+                hitSlop={10}
+                style={({ hovered }: any) => [styles.closeBtn, webCursor, hovered && { backgroundColor: COLORS.surfaceMuted }]}
+              >
+                <Ionicons name="close" size={17} color={COLORS.textSecondary} />
               </Pressable>
             </View>
             <FlatList
               data={products}
               keyExtractor={(p) => p.id}
               ListEmptyComponent={
-                <EmptyState icon="pricetag-outline" title="Chưa có sản phẩm nào" />
+                <EmptyState
+                  icon="pricetag-outline"
+                  title="Chưa có sản phẩm nào"
+                  subtitle="Đăng sản phẩm trước để có thể gắn vào bài viết."
+                />
               }
               renderItem={({ item }) => (
                 <Pressable
                   style={({ hovered, pressed }: any) => [
-                    styles.item,
+                    styles.pickerRow,
                     webCursor,
                     hovered && { backgroundColor: COLORS.surfaceMuted },
-                    pressed && { opacity: 0.85 },
+                    pressed && { opacity: 0.9 },
                   ]}
                   onPress={() => {
                     setProduct(toPostProduct(item));
@@ -229,13 +257,16 @@ export default function CreatePostScreen({ navigation, route }: any) {
                   {item.images?.[0] ? (
                     <Image source={{ uri: item.images[0] }} style={styles.thumb} />
                   ) : (
-                    <View style={[styles.thumb, { backgroundColor: COLORS.surfaceMuted }]} />
+                    <View style={[styles.thumb, styles.thumbEmpty]}>
+                      <Ionicons name="image-outline" size={16} color={COLORS.borderStrong} />
+                    </View>
                   )}
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.pName} numberOfLines={2}>{item.name}</Text>
                     <Text style={styles.pPrice}>{formatPrice(item.price)}</Text>
-                    <Text style={styles.seller}>Bán bởi {item.sellerName}</Text>
+                    <Text style={styles.seller} numberOfLines={1}>{item.sellerName}</Text>
                   </View>
+                  <Ionicons name="chevron-forward" size={14} color={COLORS.borderStrong} />
                 </Pressable>
               )}
             />
@@ -248,35 +279,44 @@ export default function CreatePostScreen({ navigation, route }: any) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  content: { paddingVertical: SPACING.lg, paddingBottom: 32 },
+  content: { paddingTop: SPACING.lg, paddingBottom: 40, gap: SPACING.md },
+  head: { paddingHorizontal: 2 },
+  eyebrow: { ...TYPO.sectionLabel, color: COLORS.primary, marginBottom: 4 },
+  title: { ...TYPO.display, fontSize: 24 },
   box: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
-    marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    ...CARD_SHADOW,
   },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  whoName: { fontWeight: '700', fontSize: 16, color: COLORS.text },
-  whoSub: { fontSize: 12, color: COLORS.textMuted },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  whoName: { ...TYPO.body, fontSize: 14, fontWeight: '700', letterSpacing: -0.1 },
+  whoSub: { ...TYPO.meta, fontSize: 11.5 },
   textInput: {
-    minHeight: 120,
+    minHeight: 132,
     textAlignVertical: 'top',
     borderWidth: 0,
+    borderColor: 'transparent',
+    backgroundColor: COLORS.surfaceMuted,
+    paddingTop: 12,
+  },
+  counter: { ...TYPO.meta, fontSize: 11, textAlign: 'right', marginTop: 4 },
+  imgWrap: { marginTop: 10 },
+  preview: {
+    width: '100%',
+    height: 240,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.surfaceMuted,
   },
-  imgWrap: { marginVertical: 8 },
-  preview: { width: '100%', height: 240, borderRadius: RADIUS.md, backgroundColor: COLORS.surfaceMuted },
   imgRemove: {
     position: 'absolute',
     top: 8,
     right: 8,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(15,23,42,0.7)',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(16,20,27,0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -284,19 +324,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 10,
-    marginVertical: 8,
+    padding: 8,
+    marginTop: 10,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
-    backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceMuted,
   },
-  attachRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  thumb: { width: 54, height: 54, borderRadius: RADIUS.sm },
-  pName: { fontWeight: '600', fontSize: 14, color: COLORS.text },
-  pPrice: { color: COLORS.price, fontWeight: '700', marginTop: 2, fontVariant: ['tabular-nums'] },
-  seller: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
-  link: { color: COLORS.primary, fontWeight: '700', fontSize: 15 },
+  attachRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  attachBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 38,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  attachBtnHover: { borderColor: COLORS.borderStrong, backgroundColor: COLORS.surfaceMuted },
+  attachText: { ...TYPO.body, fontSize: 13, fontWeight: '600', color: COLORS.textSecondary },
+  thumb: { width: 46, height: 46, borderRadius: RADIUS.sm, backgroundColor: COLORS.surface },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
+  pName: { ...TYPO.body, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  pPrice: {
+    color: COLORS.text,
+    fontWeight: '800',
+    fontSize: 13.5,
+    letterSpacing: -0.2,
+    ...TYPO.numeric,
+  },
+  seller: { ...TYPO.meta, fontSize: 11 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: COLORS.overlay,
@@ -311,27 +371,32 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     overflow: 'hidden',
-    ...CARD_SHADOW,
   },
-  modalFull: {
-    flex: 1,
-    backgroundColor: COLORS.surface,
-  },
+  modalFull: { flex: 1, backgroundColor: COLORS.surface },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: SPACING.lg,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
     borderBottomWidth: 1,
     borderColor: COLORS.border,
   },
-  modalTitle: { fontSize: 17, fontWeight: '700', color: COLORS.text },
-  item: {
+  modalTitle: { ...TYPO.title, fontSize: 16 },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerRow: {
     flexDirection: 'row',
     gap: 12,
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: SPACING.lg,
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderColor: COLORS.surfaceMuted,
+    borderColor: COLORS.border,
   },
 });

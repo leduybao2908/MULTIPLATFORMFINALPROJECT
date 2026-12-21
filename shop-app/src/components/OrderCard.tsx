@@ -1,19 +1,90 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Order } from '../types';
+import { Ionicons } from '@expo/vector-icons';
+import { Order, OrderStatus } from '../types';
 import { ORDER_STATUS } from '../utils/orderStatus';
 import { formatPrice, formatDateTime } from '../utils/format';
-import { CARD_SHADOW, COLORS, RADIUS, SPACING } from '../theme';
+import { COLORS, RADIUS, SPACING, TYPO } from '../theme';
 
-type Props = { order: Order; viewer: 'buyer' | 'seller'; children?: React.ReactNode };
+type Props = {
+  order: Order;
+  viewer: 'buyer' | 'seller';
+  children?: React.ReactNode;
+  highlight?: boolean;
+};
 
-export default function OrderCard({ order, viewer, children }: Props) {
-  const st = ORDER_STATUS[order.status];
+const STEPS: { key: OrderStatus; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'pending', label: 'Đặt hàng', icon: 'checkmark' },
+  { key: 'shipping', label: 'Đang giao', icon: 'bicycle-outline' },
+  { key: 'done', label: 'Hoàn tất', icon: 'checkmark-done' },
+];
+
+function TimeLine({ order }: { order: Order }) {
+  const cancelled = order.status === 'cancelled';
+  const history = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+
+  const at = (status: OrderStatus) => {
+    const found = history.find((h) => h.status === status);
+    if (found) return found.at;
+    if (status === 'pending') return order.createdAt;
+    if (status === order.status) return order.updatedAt;
+    return null;
+  };
+
+  const reached = (status: OrderStatus) => {
+    if (cancelled) return status === 'pending';
+    if (order.status === 'done') return true;
+    if (order.status === 'shipping') return status === 'pending' || status === 'shipping';
+    return status === 'pending';
+  };
+
   return (
-    <View style={styles.card}>
+    <View style={styles.timeline}>
+      {STEPS.map((s, i) => {
+        const done = reached(s.key);
+        const stamp = at(s.key);
+        const isLast = i === STEPS.length - 1;
+        return (
+          <View key={s.key} style={styles.step}>
+            <View style={styles.stepCol}>
+              <View style={[styles.dot, done && styles.dotOn]}>
+                <Ionicons name={s.icon} size={11} color={done ? COLORS.white : COLORS.borderStrong} />
+              </View>
+              {!isLast && <View style={[styles.line, done && reached(STEPS[i + 1].key) && styles.lineOn]} />}
+            </View>
+            <View style={styles.stepBody}>
+              <Text style={[styles.stepLabel, done && styles.stepLabelOn]}>{s.label}</Text>
+              {!!stamp && <Text style={styles.stepTime}>{formatDateTime(stamp)}</Text>}
+            </View>
+          </View>
+        );
+      })}
+
+      {cancelled && (
+        <View style={styles.step}>
+          <View style={styles.stepCol}>
+            <View style={[styles.dot, { backgroundColor: COLORS.danger, borderColor: COLORS.danger }]}>
+              <Ionicons name="close" size={11} color={COLORS.white} />
+            </View>
+          </View>
+          <View style={styles.stepBody}>
+            <Text style={[styles.stepLabel, { color: COLORS.danger }]}>Đã hủy</Text>
+            {!!at('cancelled') && <Text style={styles.stepTime}>{formatDateTime(at('cancelled'))}</Text>}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function OrderCard({ order, viewer, children, highlight }: Props) {
+  const st = ORDER_STATUS[order.status];
+
+  return (
+    <View style={[styles.card, highlight && styles.cardHighlight]}>
       <View style={styles.top}>
-        <View>
-          <Text style={styles.code}>Đơn #{order.id.slice(-6).toUpperCase()}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.code}>#{order.id.slice(-6).toUpperCase()}</Text>
           <Text style={styles.date}>{formatDateTime(order.createdAt)}</Text>
         </View>
         <View style={[styles.badge, { backgroundColor: st.bg }]}>
@@ -23,13 +94,15 @@ export default function OrderCard({ order, viewer, children }: Props) {
 
       <View style={styles.metaBox}>
         {viewer === 'buyer' ? (
-          <Text style={styles.meta}>Người bán: <Text style={styles.metaStrong}>{order.sellerName}</Text></Text>
+          <Text style={styles.meta}>
+            Người bán <Text style={styles.metaStrong}>{order.sellerName}</Text>
+          </Text>
         ) : (
           <>
             <Text style={styles.meta}>
-              Khách hàng: <Text style={styles.metaStrong}>{order.buyerName}</Text> · {order.phone}
+              <Text style={styles.metaStrong}>{order.buyerName}</Text> · {order.phone}
             </Text>
-            <Text style={styles.meta}>Địa chỉ: {order.address}</Text>
+            <Text style={styles.meta}>{order.address}</Text>
           </>
         )}
         {!!order.note && <Text style={styles.meta}>Ghi chú: {order.note}</Text>}
@@ -38,15 +111,17 @@ export default function OrderCard({ order, viewer, children }: Props) {
       <View style={styles.items}>
         {order.items.map((it, i) => (
           <View key={i} style={styles.itemRow}>
+            <Text style={styles.qty}>{it.qty}×</Text>
             <Text style={styles.itemName} numberOfLines={2}>{it.name}</Text>
-            <Text style={styles.qty}>×{it.qty}</Text>
             <Text style={styles.price}>{formatPrice(it.price * it.qty)}</Text>
           </View>
         ))}
       </View>
 
+      <TimeLine order={order} />
+
       <View style={styles.totalRow}>
-        <Text style={styles.totalLabel}>Tổng thanh toán (COD)</Text>
+        <Text style={styles.totalLabel}>Tổng · COD</Text>
         <Text style={styles.total}>{formatPrice(order.total)}</Text>
       </View>
 
@@ -63,7 +138,10 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    ...CARD_SHADOW,
+  },
+  cardHighlight: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceTint,
   },
   top: {
     flexDirection: 'row',
@@ -72,85 +150,80 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   code: {
-    fontWeight: '700',
-    fontSize: 16,
+    fontSize: 15,
+    fontWeight: '800',
     color: COLORS.text,
+    letterSpacing: -0.2,
+    ...TYPO.numeric,
   },
-  date: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
+  date: { ...TYPO.meta, fontSize: 11.5, marginTop: 2 },
   badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: RADIUS.pill,
   },
-  badgeText: {
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  metaBox: {
-    marginTop: SPACING.sm,
-    gap: 3,
-  },
-  meta: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  metaStrong: {
-    fontWeight: '600',
-    color: COLORS.text,
-  },
+  badgeText: { fontWeight: '700', fontSize: 11.5 },
+  metaBox: { marginTop: SPACING.sm + 2, gap: 2 },
+  meta: { ...TYPO.meta, fontSize: 12.5, lineHeight: 18 },
+  metaStrong: { fontWeight: '700', color: COLORS.text },
   items: {
     marginTop: SPACING.md,
     paddingTop: SPACING.md,
     borderTopWidth: 1,
     borderColor: COLORS.border,
-    gap: 6,
+    gap: 7,
   },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  itemName: {
-    flex: 1,
-    fontSize: 14,
-    color: COLORS.text,
-  },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   qty: {
+    fontSize: 12,
+    fontWeight: '700',
     color: COLORS.textMuted,
-    fontSize: 13,
-    fontVariant: ['tabular-nums'],
+    minWidth: 22,
+    ...TYPO.numeric,
   },
-  price: {
-    fontWeight: '600',
-    color: COLORS.text,
-    fontVariant: ['tabular-nums'],
+  itemName: { flex: 1, fontSize: 13.5, color: COLORS.text, lineHeight: 19 },
+  price: { fontWeight: '700', color: COLORS.text, fontSize: 13.5, ...TYPO.numeric },
+  timeline: {
+    marginTop: SPACING.md,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
   },
+  step: { flexDirection: 'row', gap: 10 },
+  stepCol: { alignItems: 'center', width: 20 },
+  dot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotOn: { backgroundColor: COLORS.text, borderColor: COLORS.text },
+  line: { width: 1.5, flex: 1, minHeight: 14, backgroundColor: COLORS.border },
+  lineOn: { backgroundColor: COLORS.text },
+  stepBody: { flex: 1, minHeight: 28, paddingBottom: 8 },
+  stepLabel: { fontSize: 12.5, fontWeight: '600', color: COLORS.textMuted },
+  stepLabelOn: { color: COLORS.text, fontWeight: '700' },
+  stepTime: { fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: SPACING.md,
+    alignItems: 'baseline',
+    marginTop: SPACING.sm,
     paddingTop: SPACING.sm,
     borderTopWidth: 1,
-    borderColor: COLORS.surfaceMuted,
+    borderColor: COLORS.border,
   },
-  totalLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    fontWeight: '500',
-  },
+  totalLabel: { ...TYPO.sectionLabel, fontSize: 10 },
   total: {
-    color: COLORS.price,
-    fontWeight: '700',
-    fontSize: 17,
-    fontVariant: ['tabular-nums'],
+    color: COLORS.text,
+    fontWeight: '800',
+    fontSize: 18,
+    letterSpacing: -0.4,
+    ...TYPO.numeric,
   },
-  actions: {
-    marginTop: SPACING.sm,
-  },
+  actions: { marginTop: SPACING.sm },
 });

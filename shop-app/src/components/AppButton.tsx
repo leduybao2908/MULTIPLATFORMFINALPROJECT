@@ -67,8 +67,10 @@ export default function AppButton({
         {
           backgroundColor: hovered && !off && isOutline ? COLORS.primaryLight : bg,
           borderColor: hovered && !off && isOutline ? COLORS.primaryBorder : border,
-          opacity: off ? 0.55 : pressed ? 0.85 : 1,
+          opacity: off ? 0.5 : 1,
+          transform: [{ translateY: pressed && !off ? 1 : 0 }, { scale: pressed && !off ? 0.985 : 1 }],
         },
+        hovered && !off && !isOutline && !isGhost && styles.btnHoverLift,
         style,
       ]}
     >
@@ -76,7 +78,7 @@ export default function AppButton({
         <ActivityIndicator color={color} size="small" />
       ) : (
         <View style={styles.inner}>
-          {icon && <Ionicons name={icon} size={size === 'sm' ? 17 : 19} color={color} />}
+          {icon && <Ionicons name={icon} size={size === 'sm' ? 16 : 18} color={color} />}
           <Text
             style={[styles.text, size === 'sm' && styles.textSm, { color }]}
             numberOfLines={1}
@@ -107,15 +109,22 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
+  btnHoverLift: {
+    shadowColor: '#0B1220',
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+  },
   inner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
   },
   text: {
     fontSize: 15,
     fontWeight: '600',
+    letterSpacing: -0.1,
   },
   textSm: {
     fontSize: 13,

@@ -23,6 +23,15 @@ export interface Product {
   images: string[];
   category: string;
   isActive: boolean;
+  createdAtMs?: number;
+  ratingAvg?: number;
+  ratingCount?: number;
+}
+
+export interface CartItem {
+  productId: string;
+  qty: number;
+  addedAt?: any;
 }
 
 export interface ChatSummary {
@@ -62,6 +71,11 @@ export interface OrderItem {
   qty: number;
 }
 
+export interface OrderStatusEntry {
+  status: OrderStatus;
+  at?: any;
+}
+
 export interface Order {
   id: string;
   buyerId: string;
@@ -74,8 +88,26 @@ export interface Order {
   address: string;
   phone: string;
   note: string;
+  statusHistory?: OrderStatusEntry[];
   createdAt?: any;
   updatedAt?: any;
+}
+
+export interface Review {
+  id: string;
+  productId: string;
+  buyerId: string;
+  buyerName: string;
+  rating: number;
+  comment: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface CartLine {
+  productId: string;
+  qty: number;
+  product: Product | null;
 }
 
 // Thông tin sản phẩm lưu kèm bài viết (bản chụp tại thời điểm đăng)

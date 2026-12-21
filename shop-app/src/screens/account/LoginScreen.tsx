@@ -1,27 +1,32 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, StyleSheet, Alert } from 'react-native';
+import { ScrollView, View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import { authErrorMessage } from '../../utils/errors';
-import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING } from '../../theme';
+import { notify } from '../../utils/dialog';
+import { COLORS, LAYOUT, RADIUS, SPACING, TYPO } from '../../theme';
 
 export default function LoginScreen({ navigation }: any) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const onSubmit = async () => {
+    setError('');
     if (!email.trim() || !password) {
-      return Alert.alert('Thiếu thông tin', 'Vui lòng nhập email và mật khẩu');
+      return setError('Nhập email và mật khẩu để tiếp tục');
     }
     try {
       setLoading(true);
       await login(email.trim(), password);
     } catch (e) {
-      Alert.alert('Đăng nhập thất bại', authErrorMessage(e));
+      const msg = authErrorMessage(e);
+      setError(msg);
+      notify('Đăng nhập thất bại', msg);
     } finally {
       setLoading(false);
     }
@@ -34,41 +39,52 @@ export default function LoginScreen({ navigation }: any) {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.card}>
-        <View style={styles.logoBadge}>
-          <Ionicons name="storefront" size={28} color={COLORS.primary} />
+        <View style={styles.mark}>
+          <Ionicons name="storefront" size={22} color={COLORS.primary} />
         </View>
-        <Text style={styles.title}>Chào mừng trở lại</Text>
-        <Text style={styles.sub}>Đăng nhập để mua hàng, nhắn tin và quản lý đơn</Text>
 
-        <AppInput
-          label="Email"
-          placeholder="you@example.com"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-        <AppInput
-          label="Mật khẩu"
-          placeholder="Nhập mật khẩu"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          returnKeyType="done"
-          onSubmitEditing={onSubmit}
-        />
+        <Text style={styles.eyebrow}>Chợ cộng đồng</Text>
+        <Text style={styles.title}>Đăng nhập</Text>
+        <Text style={styles.sub}>
+          Mua hàng, nhắn tin với người bán và theo dõi đơn ở một nơi.
+        </Text>
 
-        <View style={{ marginTop: SPACING.sm }}>
-          <AppButton title="Đăng nhập" icon="log-in-outline" onPress={onSubmit} loading={loading} />
-          <AppButton
-            title="Chưa có tài khoản? Đăng ký"
-            variant="outline"
-            onPress={() => navigation.navigate('Register')}
+        <View style={styles.form}>
+          <AppInput
+            label="Email"
+            placeholder="ban@vidu.com"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <AppInput
+            label="Mật khẩu"
+            placeholder="Tối thiểu 6 ký tự"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            returnKeyType="done"
+            onSubmitEditing={onSubmit}
+            error={error || undefined}
           />
         </View>
 
+        <AppButton title="Đăng nhập" icon="arrow-forward" onPress={onSubmit} loading={loading} />
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Chưa có tài khoản?</Text>
+          <Text
+            style={styles.link}
+            onPress={() => navigation.navigate('Register')}
+            accessibilityRole="link"
+          >
+            Tạo tài khoản
+          </Text>
+        </View>
+
         <Text style={styles.hint}>
-          Bạn vẫn có thể xem sản phẩm ở tab Mua sắm mà không cần đăng nhập.
+          Bạn vẫn xem được sản phẩm ở tab Mua sắm mà không cần đăng nhập.
         </Text>
       </View>
     </ScrollView>
@@ -91,19 +107,34 @@ const styles = StyleSheet.create({
     padding: SPACING.xxl,
     borderWidth: 1,
     borderColor: COLORS.border,
-    ...CARD_SHADOW,
   },
-  logoBadge: {
-    width: 56,
-    height: 56,
-    borderRadius: RADIUS.lg,
+  mark: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
   },
-  title: { fontSize: 22, fontWeight: '800', color: COLORS.text, textAlign: 'center' },
-  sub: { fontSize: 13, color: COLORS.textMuted, textAlign: 'center', marginTop: 4, marginBottom: SPACING.lg },
-  hint: { marginTop: SPACING.md, color: COLORS.textMuted, textAlign: 'center', fontSize: 12, lineHeight: 18 },
+  eyebrow: { ...TYPO.sectionLabel, color: COLORS.primary, marginBottom: 6 },
+  title: { ...TYPO.display, fontSize: 25 },
+  sub: { ...TYPO.meta, lineHeight: 19, marginTop: 6 },
+  form: { marginTop: SPACING.lg },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: SPACING.lg,
+  },
+  footerText: { ...TYPO.meta },
+  link: { ...TYPO.body, fontSize: 13.5, fontWeight: '700', color: COLORS.primary },
+  hint: {
+    ...TYPO.meta,
+    fontSize: 11.5,
+    textAlign: 'center',
+    marginTop: SPACING.lg,
+    lineHeight: 17,
+  },
 });

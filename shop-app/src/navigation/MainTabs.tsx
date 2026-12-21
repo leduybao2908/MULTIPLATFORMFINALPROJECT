@@ -11,7 +11,7 @@ import NotificationScreen from '../screens/notifications/Notificationscreen';
 import LoginRequired from '../components/LoginRequired';
 import { useAuth } from '../context/AuthContext';
 import { listenNotifications } from '../service/notificationService';
-import { COLORS, HEADER_OPTIONS } from '../theme';
+import { COLORS, HEADER_OPTIONS, RADIUS } from '../theme';
 import { useResponsive } from '../utils/responsive';
 
 const Tab = createBottomTabNavigator();
@@ -33,54 +33,57 @@ export default function MainTabs() {
   const [unread, setUnread] = useState(0);
   const insets = useSafeAreaInsets();
   const { isTablet } = useResponsive();
+  const uid = user?.uid;
 
   useEffect(() => {
-    if (!user) {
-      setUnread(0);
-      return;
-    }
-    return listenNotifications(user.uid, (list) => setUnread(list.filter((n) => !n.isRead).length));
-  }, [user?.uid]);
+    if (!uid) return;
+    return listenNotifications(uid, (list) => setUnread(list.filter((n) => !n.isRead).length));
+  }, [uid]);
 
-  const bottomPad = Platform.OS === 'web' ? 8 : Math.max(insets.bottom, 6);
+  const unreadCount = uid ? unread : 0;
+  const bottomPad = Platform.OS === 'web' ? 10 : Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
+        tabBarActiveTintColor: COLORS.text,
         tabBarInactiveTintColor: COLORS.textMuted,
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopWidth: 1,
           borderTopColor: COLORS.border,
-          height: 56 + bottomPad,
-          paddingTop: 6,
+          height: 58 + bottomPad,
+          paddingTop: 8,
           paddingBottom: bottomPad,
-          ...(isTablet
-            ? {
-                paddingHorizontal: '14%',
-              }
-            : null),
+          ...(isTablet ? { paddingHorizontal: '16%' } : null),
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10.5,
           fontWeight: '600',
-          marginTop: 1,
+          letterSpacing: -0.1,
+          marginTop: 2,
         },
         tabBarBadgeStyle: {
-          backgroundColor: COLORS.danger,
+          backgroundColor: COLORS.primary,
           color: COLORS.white,
-          fontSize: 10,
+          fontSize: 9.5,
           fontWeight: '700',
+          minWidth: 16,
+          height: 16,
+          lineHeight: 16,
+          borderRadius: RADIUS.pill,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
         },
         tabBarIcon: ({ color, size, focused }) => {
           const pair = ICONS[route.name];
           return (
             <Ionicons
               name={focused ? pair.active : pair.inactive}
-              size={size - 1}
+              size={size - 2}
               color={color}
             />
           );
@@ -105,7 +108,7 @@ export default function MainTabs() {
           title: 'Thông báo',
           headerShown: true,
           ...HEADER_OPTIONS,
-          tabBarBadge: unread > 0 ? unread : undefined,
+          tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
         }}
       />
       <Tab.Screen name="Account" component={AccountStack} options={{ title: 'Cá nhân' }} />

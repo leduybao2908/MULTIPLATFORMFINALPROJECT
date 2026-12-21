@@ -1,14 +1,24 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TextInputProps, StyleSheet, ViewStyle, Platform } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { COLORS, RADIUS, TYPO } from '../theme';
 
 type Props = TextInputProps & {
   label?: string;
   error?: string;
+  hint?: string;
   containerStyle?: ViewStyle;
 };
 
-export default function AppInput({ label, error, containerStyle, style, onFocus, onBlur, ...props }: Props) {
+export default function AppInput({
+  label,
+  error,
+  hint,
+  containerStyle,
+  style,
+  onFocus,
+  onBlur,
+  ...props
+}: Props) {
   const [focused, setFocused] = useState(false);
 
   return (
@@ -33,35 +43,38 @@ export default function AppInput({ label, error, containerStyle, style, onFocus,
           style,
         ]}
       />
-      {!!error && <Text style={styles.error}>{error}</Text>}
+      {!!error ? (
+        <Text style={styles.error}>{error}</Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    marginVertical: 5,
+    marginVertical: 6,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.xs,
+    ...TYPO.sectionLabel,
+    marginBottom: 6,
   },
   input: {
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
     borderRadius: RADIUS.md,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 11,
-    fontSize: 16,
+    fontSize: 15,
+    letterSpacing: -0.1,
     color: COLORS.text,
     backgroundColor: COLORS.surface,
     minHeight: 46,
   },
   focused: {
     borderColor: COLORS.primary,
-    borderWidth: 1.5,
+    backgroundColor: COLORS.surface,
   },
   errored: {
     borderColor: COLORS.danger,
@@ -69,6 +82,12 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 12,
     color: COLORS.danger,
-    marginTop: SPACING.xs,
+    marginTop: 5,
+    fontWeight: '600',
+  },
+  hint: {
+    ...TYPO.meta,
+    fontSize: 11.5,
+    marginTop: 5,
   },
 });

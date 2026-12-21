@@ -1,6 +1,6 @@
 import React from 'react';
-import { ScrollView, Pressable, Text, View, Image, StyleSheet } from 'react-native';
-import { COLORS, LAYOUT, RADIUS, webCursor } from '../theme';
+import { ScrollView, Pressable, Text, View, StyleSheet } from 'react-native';
+import { COLORS, LAYOUT, TYPO, webCursor } from '../theme';
 import { useResponsive } from '../utils/responsive';
 
 type Tab = { key: string; label: string; count?: number; image?: string | null };
@@ -35,21 +35,17 @@ export default function FilterTabs({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
                 style={({ hovered, pressed }: any) => [
-                  styles.chip,
+                  styles.tab,
                   webCursor,
-                  !t.image && styles.chipTextOnly,
-                  isActive && styles.chipOn,
-                  !isActive && hovered && styles.chipHover,
-                  pressed && { opacity: 0.85 },
+                  isActive && styles.tabOn,
+                  !isActive && hovered && styles.tabHover,
+                  pressed && { opacity: 0.75 },
                 ]}
               >
-                {t.image ? (
-                  <Image source={{ uri: t.image }} style={styles.thumb} resizeMode="cover" />
-                ) : null}
-                <Text style={[styles.text, isActive && styles.textOn]}>
-                  {t.label}
-                  {t.count !== undefined ? ` (${t.count})` : ''}
-                </Text>
+                <Text style={[styles.text, isActive && styles.textOn]}>{t.label}</Text>
+                {t.count !== undefined && (
+                  <Text style={[styles.count, isActive && styles.countOn]}>{t.count}</Text>
+                )}
               </Pressable>
             );
           })}
@@ -61,7 +57,7 @@ export default function FilterTabs({
 
 const styles = StyleSheet.create({
   wrap: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.bg,
     borderBottomWidth: 1,
     borderColor: COLORS.border,
     alignItems: 'center',
@@ -71,44 +67,40 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   scrollContent: {
-    paddingVertical: 10,
-    gap: 8,
+    paddingTop: 10,
+    gap: 20,
   },
-  chip: {
+  tab: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingLeft: 6,
-    paddingRight: 13,
-    minHeight: 38,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surfaceMuted,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    alignItems: 'baseline',
+    gap: 5,
+    paddingBottom: 8,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
-  chipTextOnly: {
-    paddingLeft: 13,
+  tabOn: {
+    borderBottomColor: COLORS.text,
   },
-  chipOn: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  chipHover: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: COLORS.primaryBorder,
-  },
-  thumb: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.border,
+  tabHover: {
+    borderBottomColor: COLORS.borderStrong,
   },
   text: {
-    color: COLORS.textSecondary,
+    fontSize: 13.5,
     fontWeight: '600',
-    fontSize: 13,
+    color: COLORS.textMuted,
+    letterSpacing: -0.1,
   },
   textOn: {
-    color: COLORS.white,
+    color: COLORS.text,
+    fontWeight: '700',
+  },
+  count: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+    ...TYPO.numeric,
+  },
+  countOn: {
+    color: COLORS.textSecondary,
   },
 });

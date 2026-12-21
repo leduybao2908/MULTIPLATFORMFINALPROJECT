@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, StyleSheet, Alert } from 'react-native';
+import { ScrollView, View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import { authErrorMessage } from '../../utils/errors';
-import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING } from '../../theme';
+import { notify } from '../../utils/dialog';
+import { COLORS, LAYOUT, RADIUS, SPACING, TYPO } from '../../theme';
 
 export default function RegisterScreen({ navigation }: any) {
   const { register } = useAuth();
@@ -14,19 +15,23 @@ export default function RegisterScreen({ navigation }: any) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const onSubmit = async () => {
+    setError('');
     if (!name.trim() || !email.trim() || !password) {
-      return Alert.alert('Thiếu thông tin', 'Vui lòng nhập đầy đủ các trường');
+      return setError('Điền đủ họ tên, email và mật khẩu');
     }
-    if (password !== confirm) {
-      return Alert.alert('Lỗi', 'Mật khẩu nhập lại không khớp');
-    }
+    if (password.length < 6) return setError('Mật khẩu phải có ít nhất 6 ký tự');
+    if (password !== confirm) return setError('Mật khẩu nhập lại không khớp');
+
     try {
       setLoading(true);
       await register(name.trim(), email.trim(), password);
     } catch (e) {
-      Alert.alert('Đăng ký thất bại', authErrorMessage(e));
+      const msg = authErrorMessage(e);
+      setError(msg);
+      notify('Đăng ký thất bại', msg);
     } finally {
       setLoading(false);
     }
@@ -39,41 +44,56 @@ export default function RegisterScreen({ navigation }: any) {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.card}>
-        <View style={styles.logoBadge}>
-          <Ionicons name="person-add" size={26} color={COLORS.primary} />
+        <View style={styles.mark}>
+          <Ionicons name="person-add" size={21} color={COLORS.primary} />
         </View>
+
+        <Text style={styles.eyebrow}>Bắt đầu</Text>
         <Text style={styles.title}>Tạo tài khoản</Text>
-        <Text style={styles.sub}>Tham gia mua sắm và kết nối cùng cộng đồng</Text>
+        <Text style={styles.sub}>
+          Mua hàng, lưu giỏ và mở gian hàng khi bạn sẵn sàng.
+        </Text>
 
-        <AppInput label="Họ và tên" placeholder="Nguyễn Văn A" value={name} onChangeText={setName} />
-        <AppInput
-          label="Email"
-          placeholder="you@example.com"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-        <AppInput
-          label="Mật khẩu"
-          placeholder="Tối thiểu 6 ký tự"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-        <AppInput
-          label="Nhập lại mật khẩu"
-          placeholder="Xác nhận mật khẩu"
-          value={confirm}
-          onChangeText={setConfirm}
-          secureTextEntry
-          returnKeyType="done"
-          onSubmitEditing={onSubmit}
-        />
+        <View style={styles.form}>
+          <AppInput label="Họ và tên" placeholder="Trần Minh Khôi" value={name} onChangeText={setName} />
+          <AppInput
+            label="Email"
+            placeholder="ban@vidu.com"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <AppInput
+            label="Mật khẩu"
+            placeholder="Tối thiểu 6 ký tự"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
+          <AppInput
+            label="Nhập lại mật khẩu"
+            placeholder="Xác nhận mật khẩu"
+            value={confirm}
+            onChangeText={setConfirm}
+            secureTextEntry
+            returnKeyType="done"
+            onSubmitEditing={onSubmit}
+            error={error || undefined}
+          />
+        </View>
 
-        <View style={{ marginTop: SPACING.sm }}>
-          <AppButton title="Đăng ký" icon="checkmark-circle-outline" onPress={onSubmit} loading={loading} />
-          <AppButton title="Đã có tài khoản? Đăng nhập" variant="outline" onPress={() => navigation.goBack()} />
+        <AppButton title="Đăng ký" icon="arrow-forward" onPress={onSubmit} loading={loading} />
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Đã có tài khoản?</Text>
+          <Text
+            style={styles.link}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="link"
+          >
+            Đăng nhập
+          </Text>
         </View>
       </View>
     </ScrollView>
@@ -96,18 +116,27 @@ const styles = StyleSheet.create({
     padding: SPACING.xxl,
     borderWidth: 1,
     borderColor: COLORS.border,
-    ...CARD_SHADOW,
   },
-  logoBadge: {
-    width: 56,
-    height: 56,
-    borderRadius: RADIUS.lg,
+  mark: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
   },
-  title: { fontSize: 22, fontWeight: '800', color: COLORS.text, textAlign: 'center' },
-  sub: { fontSize: 13, color: COLORS.textMuted, textAlign: 'center', marginTop: 4, marginBottom: SPACING.lg },
+  eyebrow: { ...TYPO.sectionLabel, color: COLORS.primary, marginBottom: 6 },
+  title: { ...TYPO.display, fontSize: 25 },
+  sub: { ...TYPO.meta, lineHeight: 19, marginTop: 6 },
+  form: { marginTop: SPACING.lg },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: SPACING.lg,
+  },
+  footerText: { ...TYPO.meta },
+  link: { ...TYPO.body, fontSize: 13.5, fontWeight: '700', color: COLORS.primary },
 });

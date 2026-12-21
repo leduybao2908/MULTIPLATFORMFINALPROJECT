@@ -22,6 +22,7 @@ export default function ChatRoomScreen({ route }: any) {
   const { isTablet } = useResponsive();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
   const chatId = user ? getChatId(user.uid, otherId) : '';
@@ -41,15 +42,16 @@ export default function ChatRoomScreen({ route }: any) {
       cancelled = true;
       unsub?.();
     };
-  }, [chatId]);
+  }, [chatId, otherId, otherName, user]);
 
   if (!user) return null;
 
   const onSend = async () => {
     const t = text.trim();
-    if (!t) return;
+    if (!t || sending) return;
     setText('');
     try {
+      setSending(true);
       await sendMessage(
         chatId,
         { uid: user.uid, name: user.name },
@@ -58,17 +60,16 @@ export default function ChatRoomScreen({ route }: any) {
       );
     } catch (e: any) {
       console.warn('sendMessage', e.message);
+      setText(t);
+    } finally {
+      setSending(false);
     }
   };
 
   return (
     <View style={styles.outer}>
       <KeyboardAvoidingView
-        style={[
-          styles.frame,
-          { maxWidth: LAYOUT.maxFeed },
-          isTablet && styles.frameWide,
-        ]}
+        style={[styles.frame, { maxWidth: LAYOUT.maxFeed }, isTablet && styles.frameWide]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={90}
       >
@@ -97,23 +98,26 @@ export default function ChatRoomScreen({ route }: any) {
             ]}
             value={text}
             onChangeText={setText}
-            placeholder="Nhập tin nhắn..."
+            placeholder="Viết tin nhắn"
             placeholderTextColor={COLORS.textMuted}
             returnKeyType="send"
             onSubmitEditing={onSend}
+            multiline
           />
           <Pressable
             onPress={onSend}
+            disabled={!text.trim() || sending}
             accessibilityRole="button"
             accessibilityLabel="Gửi tin nhắn"
             style={({ pressed, hovered }: any) => [
               styles.send,
               webCursor,
-              hovered && { backgroundColor: COLORS.primaryHover },
-              pressed && { opacity: 0.85 },
+              hovered && text.trim() && { backgroundColor: COLORS.primaryHover },
+              pressed && { transform: [{ scale: 0.94 }] },
+              (!text.trim() || sending) && { opacity: 0.45 },
             ]}
           >
-            <Ionicons name="send" size={18} color={COLORS.white} />
+            <Ionicons name="arrow-up" size={18} color={COLORS.white} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -139,8 +143,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   listContent: {
-    padding: SPACING.md,
-    gap: 6,
+    padding: SPACING.lg,
+    gap: 8,
   },
   bubble: {
     maxWidth: '78%',
@@ -150,27 +154,29 @@ const styles = StyleSheet.create({
   },
   mine: {
     alignSelf: 'flex-end',
-    backgroundColor: COLORS.primary,
-    borderBottomRightRadius: 4,
+    backgroundColor: COLORS.text,
+    borderBottomRightRadius: 5,
   },
   theirs: {
     alignSelf: 'flex-start',
-    backgroundColor: COLORS.surfaceMuted,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderBottomLeftRadius: 4,
+    borderBottomLeftRadius: 5,
   },
   msgText: {
     fontSize: 15,
     lineHeight: 21,
+    letterSpacing: -0.1,
   },
   mineText: { color: COLORS.white },
   theirsText: { color: COLORS.text },
   inputRow: {
     flexDirection: 'row',
     padding: 10,
+    paddingHorizontal: SPACING.md,
     gap: 8,
-    alignItems: 'center',
+    alignItems: 'flex-end',
     borderTopWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
@@ -178,19 +184,20 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 11,
     fontSize: 15,
-    minHeight: 42,
+    maxHeight: 120,
     color: COLORS.text,
     backgroundColor: COLORS.surfaceMuted,
   },
   send: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',

@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { can } from '../../utils/permissions';
 import AppButton from '../../components/AppButton';
 import Avatar from '../../components/Avatar';
-import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING, webCursor } from '../../theme';
+import { COLORS, LAYOUT, RADIUS, SPACING, TYPO, webCursor } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -21,10 +21,9 @@ type MenuItemProps = {
   title: string;
   subtitle: string;
   onPress: () => void;
-  color?: string;
 };
 
-function MenuRow({ icon, title, subtitle, onPress, color = COLORS.primary }: MenuItemProps) {
+function MenuRow({ icon, title, subtitle, onPress }: MenuItemProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -32,17 +31,17 @@ function MenuRow({ icon, title, subtitle, onPress, color = COLORS.primary }: Men
         styles.menuRow,
         webCursor,
         hovered && { backgroundColor: COLORS.surfaceMuted },
-        pressed && { opacity: 0.85 },
+        pressed && { opacity: 0.9 },
       ]}
     >
-      <View style={[styles.menuIcon, { backgroundColor: COLORS.primaryLight }]}>
-        <Ionicons name={icon} size={20} color={color} />
+      <View style={styles.menuIcon}>
+        <Ionicons name={icon} size={17} color={COLORS.textSecondary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.menuTitle}>{title}</Text>
         <Text style={styles.menuSub}>{subtitle}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+      <Ionicons name="chevron-forward" size={15} color={COLORS.borderStrong} />
     </Pressable>
   );
 }
@@ -75,23 +74,38 @@ export default function ProfileScreen({ navigation }: any) {
     >
       {/* Thẻ thông tin cá nhân */}
       <View style={styles.profileCard}>
-        <Avatar name={user.name} size={76} />
+        <Avatar name={user.name} uri={user.avatar || undefined} size={64} />
         <View style={styles.profileInfo}>
-          <Text style={styles.name}>{user.name}</Text>
-          <Text style={styles.email}>{user.email}</Text>
-          <View style={styles.roleBadge}>
-            <Ionicons name="shield-checkmark-outline" size={13} color={COLORS.primary} />
+          <Text style={styles.name} numberOfLines={1}>{user.name}</Text>
+          <Text style={styles.contact} numberOfLines={1}>{user.email}</Text>
+          {!!user.phone && <Text style={styles.contact} numberOfLines={1}>{user.phone}</Text>}
+        </View>
+        <View style={styles.cardActions}>
+          <View style={styles.roleTag}>
             <Text style={styles.roleText}>{ROLE_LABEL[user.role]}</Text>
           </View>
+          <Pressable
+            onPress={() => navigation.navigate('EditProfile')}
+            hitSlop={8}
+            style={({ hovered, pressed }: any) => [
+              styles.editBtn,
+              webCursor,
+              hovered && { backgroundColor: COLORS.surfaceMuted },
+              pressed && { transform: [{ scale: 0.94 }] },
+            ]}
+            accessibilityLabel="Chỉnh sửa hồ sơ"
+          >
+            <Ionicons name="create-outline" size={17} color={COLORS.textSecondary} />
+          </Pressable>
         </View>
       </View>
 
       {/* Trạng thái nâng cấp người bán */}
       {user.role === 'buyer' && user.sellerStatus === 'none' && (
-        <View style={styles.bannerCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.bannerTitle}>Mở gian hàng của riêng bạn</Text>
-            <Text style={styles.bannerSub}>Đăng ký quyền Người bán để đăng sản phẩm và quản lý đơn.</Text>
+        <View style={styles.banner}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={styles.bannerTitle}>Mở gian hàng của bạn</Text>
+            <Text style={styles.bannerSub}>Đăng ký quyền người bán để đăng sản phẩm và nhận đơn.</Text>
           </View>
           <AppButton
             title="Đăng ký"
@@ -104,54 +118,65 @@ export default function ProfileScreen({ navigation }: any) {
         </View>
       )}
       {user.role === 'buyer' && user.sellerStatus === 'pending' && (
-        <View style={[styles.bannerCard, styles.pendingCard]}>
-          <Ionicons name="time-outline" size={20} color={COLORS.warning} />
-          <Text style={styles.pendingText}>Yêu cầu nâng cấp Người bán đang chờ quản trị viên duyệt.</Text>
+        <View style={[styles.banner, styles.bannerPending]}>
+          <Ionicons name="time-outline" size={17} color={COLORS.warning} />
+          <Text style={styles.pendingText}>Yêu cầu nâng cấp người bán đang chờ duyệt.</Text>
         </View>
       )}
 
-      {/* Nhóm Mua sắm */}
-      <Text style={styles.sectionLabel}>Hoạt động mua hàng</Text>
+      <Text style={styles.sectionLabel}>Mua hàng</Text>
       <View style={styles.menuGroup}>
         <MenuRow
           icon="bag-handle-outline"
           title="Đơn mua của tôi"
-          subtitle="Theo dõi trạng thái và lịch sử đơn hàng"
+          subtitle="Trạng thái và lịch sử đơn"
           onPress={() => navigation.navigate('MyOrders')}
+        />
+        <View style={styles.divider} />
+        <MenuRow
+          icon="person-outline"
+          title="Chỉnh sửa hồ sơ"
+          subtitle="Tên, số điện thoại, ảnh đại diện"
+          onPress={() => navigation.navigate('EditProfile')}
         />
       </View>
 
-      {/* Nhóm Kênh người bán */}
       {can.manageProduct(role) && (
         <>
           <Text style={styles.sectionLabel}>Kênh người bán</Text>
           <View style={styles.menuGroup}>
             <MenuRow
+              icon="pricetags-outline"
+              title="Quản lý sản phẩm"
+              subtitle="Thêm, sửa, ẩn hoặc xóa sản phẩm"
+              onPress={() => navigation.getParent()?.navigate('Shop', { screen: 'ManageProducts' })}
+            />
+            <View style={styles.divider} />
+            <MenuRow
               icon="receipt-outline"
               title="Quản lý đơn bán"
-              subtitle="Xác nhận đi đơn hoặc xử lý đơn chờ"
+              subtitle="Xác nhận đi đơn hoặc từ chối"
               onPress={() => navigation.navigate('SellerOrders')}
             />
             <View style={styles.divider} />
             <MenuRow
               icon="bar-chart-outline"
               title="Thống kê doanh thu"
-              subtitle="Xem doanh số và mặt hàng bán chạy"
+              subtitle="Doanh số và mặt hàng bán chạy"
               onPress={() => navigation.navigate('SellerStats')}
             />
           </View>
         </>
       )}
 
-      {/* Nhóm Quản trị */}
       {role === 'admin' && (
         <>
-          <Text style={styles.sectionLabel}>Quản trị hệ thống</Text>
+          <Text style={styles.sectionLabel}>Quản trị</Text>
           <View style={styles.menuGroup}>
             <MenuRow
               icon="people-outline"
               title="Duyệt người bán"
-              subtitle="Quản lý yêu cầu mở gian hàng và phân quyền"
+              subtitle="Yêu cầu mở gian hàng và phân quyền"
               onPress={() => navigation.navigate('AdminSellers')}
             />
           </View>
@@ -159,7 +184,7 @@ export default function ProfileScreen({ navigation }: any) {
       )}
 
       <View style={styles.logoutWrap}>
-        <AppButton title="Đăng xuất" icon="log-out-outline" variant="danger" onPress={logout} />
+        <AppButton title="Đăng xuất" icon="log-out-outline" variant="ghost" onPress={logout} />
       </View>
     </ScrollView>
   );
@@ -167,34 +192,39 @@ export default function ProfileScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  container: { paddingVertical: SPACING.lg, paddingBottom: 36 },
+  container: { paddingTop: SPACING.lg, paddingBottom: 40 },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 14,
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    ...CARD_SHADOW,
   },
-  profileInfo: { flex: 1 },
-  name: { fontSize: 20, fontWeight: '800', color: COLORS.text },
-  email: { color: COLORS.textMuted, fontSize: 13, marginTop: 2 },
-  roleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.primaryLight,
+  profileInfo: { flex: 1, gap: 2 },
+  name: { ...TYPO.title, fontSize: 19 },
+  contact: { ...TYPO.meta, fontSize: 12.5 },
+  cardActions: { alignItems: 'flex-end', gap: 8 },
+  roleTag: {
+    backgroundColor: COLORS.surfaceMuted,
     borderRadius: RADIUS.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginTop: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
   },
-  roleText: { color: COLORS.primary, fontSize: 12, fontWeight: '700' },
-  bannerCard: {
+  roleText: { ...TYPO.sectionLabel, fontSize: 9.5, color: COLORS.textSecondary },
+  editBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  banner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -204,24 +234,16 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.primaryBorder,
-    ...CARD_SHADOW,
   },
-  bannerTitle: { fontSize: 14, fontWeight: '700', color: COLORS.text },
-  bannerSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2, lineHeight: 17 },
-  pendingCard: {
-    backgroundColor: COLORS.warningLight,
-    borderColor: '#FDE68A',
-  },
-  pendingText: { flex: 1, color: COLORS.warning, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  bannerTitle: { ...TYPO.body, fontSize: 13.5, fontWeight: '700' },
+  bannerSub: { ...TYPO.meta, fontSize: 12, lineHeight: 17 },
+  bannerPending: { backgroundColor: COLORS.warningLight, borderColor: COLORS.warningLight },
+  pendingText: { ...TYPO.meta, flex: 1, color: COLORS.warning, fontWeight: '600', lineHeight: 18 },
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginTop: SPACING.xl,
+    ...TYPO.sectionLabel,
+    marginTop: SPACING.xxl,
     marginBottom: SPACING.sm,
-    marginLeft: 4,
+    marginLeft: 2,
   },
   menuGroup: {
     backgroundColor: COLORS.surface,
@@ -229,23 +251,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     overflow: 'hidden',
-    ...CARD_SHADOW,
   },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
   },
   menuIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.md,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORS.surfaceMuted,
   },
-  menuTitle: { fontSize: 15, fontWeight: '600', color: COLORS.text },
-  menuSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  divider: { height: 1, backgroundColor: COLORS.surfaceMuted, marginLeft: 66 },
+  menuTitle: { ...TYPO.body, fontSize: 14, fontWeight: '600', letterSpacing: -0.15 },
+  menuSub: { ...TYPO.meta, fontSize: 11.5, marginTop: 2 },
+  divider: { height: 1, backgroundColor: COLORS.border, marginLeft: 60 },
   logoutWrap: { marginTop: SPACING.xxl },
 });

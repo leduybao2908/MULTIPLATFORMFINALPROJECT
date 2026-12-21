@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, FlatList, Text, Alert, StyleSheet } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../utils/permissions';
@@ -8,30 +8,63 @@ import OrderCard from '../../components/OrderCard';
 import FilterTabs from '../../components/FilterTabs';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
+import { SkeletonList } from '../../components/Skeleton';
 import { Order, OrderStatus } from '../../types';
-import { COLORS, LAYOUT, RADIUS, SPACING } from '../../theme';
+import { COLORS, LAYOUT, RADIUS, SPACING, TYPO } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
 
-export default function SellerOrdersScreen() {
+export default function SellerOrdersScreen({ route, navigation }: any) {
   const { user, role } = useAuth();
   const { gutter } = useResponsive();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [tab, setTab] = useState<string>('pending');
+  const [userTab, setUserTab] = useState<string>('pending');
   const [busy, setBusy] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const listRef = useRef<FlatList<Order>>(null);
+  const uid = user?.uid;
+  const allowed = can.manageProduct(role);
+  const focusOrderId: string | undefined = route.params?.focusOrderId;
 
   useEffect(() => {
-    if (!user || !can.manageProduct(role)) return;
-    return listenSellerOrders(user.uid, setOrders);
-  }, [user?.uid, role]);
+    if (!uid || !allowed) return;
+    return listenSellerOrders(uid, (list) => {
+      setOrders(list);
+      setLoaded(true);
+    });
+  }, [uid, allowed]);
 
-  if (!user || !can.manageProduct(role)) return null;
-
-  const tabs = STATUS_ORDER.map((s) => ({
-    key: s,
-    label: ORDER_STATUS[s].label,
-    count: orders.filter((o) => o.status === s).length,
-  }));
+  // Mở từ thông báo thì ưu tiên tab chứa đơn đó
+  const focused = focusOrderId ? orders.find((o) => o.id === focusOrderId) : undefined;
+  const tab = focused ? focused.status : userTab;
   const data = orders.filter((o) => o.status === tab);
+  const focusIndex = focused ? data.findIndex((o) => o.id === focused.id) : -1;
+
+  const tabs = useMemo(
+    () =>
+      STATUS_ORDER.map((s) => ({
+        key: s,
+        label: ORDER_STATUS[s].label,
+        count: orders.filter((o) => o.status === s).length,
+      })),
+    [orders]
+  );
+
+  useEffect(() => {
+    if (!focusOrderId || focusIndex < 0) return;
+    const scroll = setTimeout(() => {
+      setHighlight(focusOrderId);
+      listRef.current?.scrollToIndex({ index: focusIndex, animated: true, viewPosition: 0.15 });
+      navigation.setParams({ focusOrderId: undefined });
+    }, 160);
+    const clear = setTimeout(() => setHighlight(null), 3400);
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(clear);
+    };
+  }, [focusOrderId, focusIndex, navigation]);
+
+  if (!user || !allowed) return null;
 
   const change = async (o: Order, status: OrderStatus) => {
     try {
@@ -52,67 +85,94 @@ export default function SellerOrdersScreen() {
 
   return (
     <View style={styles.screen}>
-      <FilterTabs tabs={tabs} active={tab} onChange={setTab} maxWidth={LAYOUT.maxFeed} />
-      <FlatList
-        data={data}
-        keyExtractor={(o) => o.id}
-        style={{ flex: 1, width: '100%' }}
-        contentContainerStyle={[
-          styles.listContent,
-          { maxWidth: LAYOUT.maxFeed, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
-        ]}
-        ListEmptyComponent={
-          <EmptyState
-            icon="receipt-outline"
-            title="Không có đơn hàng nào ở mục này"
-            subtitle="Đơn hàng mới từ khách hàng sẽ xuất hiện tại đây để bạn xử lý."
-          />
-        }
-        renderItem={({ item }) => (
-          <OrderCard order={item} viewer="seller">
-            {item.status === 'pending' && (
-              <View style={styles.row}>
-                <View style={{ flex: 1 }}>
+      <View style={[styles.header, { maxWidth: LAYOUT.maxFeed, paddingHorizontal: gutter }]}>
+        <Text style={styles.eyebrow}>Kênh người bán</Text>
+        <Text style={styles.title}>Đơn bán</Text>
+      </View>
+
+      <FilterTabs
+        tabs={tabs}
+        active={tab}
+        onChange={(key) => {
+          setUserTab(key);
+          if (focusOrderId) navigation.setParams({ focusOrderId: undefined });
+        }}
+        maxWidth={LAYOUT.maxFeed}
+      />
+
+      {!loaded ? (
+        <View style={[styles.skeleton, { paddingHorizontal: gutter }]}>
+          <SkeletonList rows={3} />
+        </View>
+      ) : (
+        <FlatList
+          ref={listRef}
+          data={data}
+          keyExtractor={(o) => o.id}
+          style={{ flex: 1, width: '100%' }}
+          onScrollToIndexFailed={({ index }) => {
+            listRef.current?.scrollToOffset({ offset: index * 280, animated: true });
+          }}
+          contentContainerStyle={[
+            styles.listContent,
+            { maxWidth: LAYOUT.maxFeed, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
+          ]}
+          ListEmptyComponent={
+            <EmptyState
+              icon="receipt-outline"
+              title="Không có đơn ở mục này"
+              subtitle="Đơn mới từ khách sẽ xuất hiện ở tab Chờ xác nhận."
+            />
+          }
+          renderItem={({ item }) => (
+            <OrderCard order={item} viewer="seller" highlight={item.id === highlight}>
+              {item.status === 'pending' && (
+                <View style={styles.row}>
                   <AppButton
                     title="Đã đi đơn"
                     icon="send-outline"
                     size="sm"
                     onPress={() => change(item, 'shipping')}
                     loading={busy === item.id}
+                    style={{ flex: 1 }}
                   />
-                </View>
-                <View style={{ flex: 1 }}>
                   <AppButton
                     title="Từ chối"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onPress={() => confirmReject(item)}
                     disabled={busy === item.id}
+                    style={{ flex: 1 }}
                   />
                 </View>
-              </View>
-            )}
-            {item.status === 'shipping' && (
-              <View style={styles.waitBox}>
-                <Text style={styles.wait}>Đang giao · Chờ người mua xác nhận đã nhận hàng</Text>
-              </View>
-            )}
-          </OrderCard>
-        )}
-      />
+              )}
+              {item.status === 'shipping' && (
+                <View style={styles.waitBox}>
+                  <Text style={styles.wait}>Đang giao · chờ người mua xác nhận</Text>
+                </View>
+              )}
+            </OrderCard>
+          )}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  listContent: { paddingVertical: SPACING.md, paddingBottom: 32 },
-  row: { flexDirection: 'row', gap: 10 },
+  header: { width: '100%', alignSelf: 'center', paddingTop: SPACING.lg, paddingBottom: SPACING.md },
+  eyebrow: { ...TYPO.sectionLabel, color: COLORS.primary, marginBottom: 4 },
+  title: { ...TYPO.display, fontSize: 24 },
+  skeleton: { flex: 1, width: '100%', maxWidth: LAYOUT.maxFeed, alignSelf: 'center' },
+  listContent: { paddingVertical: SPACING.md, paddingBottom: 36 },
+  row: { flexDirection: 'row', gap: 8 },
   waitBox: {
-    marginTop: 6,
-    backgroundColor: COLORS.primaryLight,
-    padding: 10,
+    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.primaryLight,
   },
-  wait: { color: COLORS.primaryHover, fontSize: 13, fontWeight: '600' },
+  wait: { ...TYPO.meta, fontSize: 12, fontWeight: '600', color: COLORS.primaryHover },
 });
