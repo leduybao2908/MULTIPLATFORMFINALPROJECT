@@ -7,6 +7,7 @@ import { listenSellerOrders } from '../../service/orderService';
 import { formatPrice } from '../../utils/format';
 import { Order } from '../../types';
 import EmptyState from '../../components/EmptyState';
+import { DailyRevenueChart, RevenueShareBar } from '../../components/StatCharts';
 import { COLORS, RADIUS, SPACING, TYPO } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
 
@@ -79,6 +80,10 @@ export default function SellerStatsScreen() {
         <View style={styles.metricDivider} />
         <Metric icon="time-outline" label="Đơn chờ xử lý" value={String(stats.pending)} accent />
       </View>
+
+      <DailyRevenueChart orders={orders} />
+
+      {stats.products.length > 0 && <RevenueShareBar products={stats.products} />}
 
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>Mặt hàng bán chạy</Text>

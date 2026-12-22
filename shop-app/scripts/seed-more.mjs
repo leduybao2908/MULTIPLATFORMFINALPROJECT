@@ -261,10 +261,64 @@ async function main() {
     }
   }
 
+  const chatScripts = [
+    [
+      ['Chào shop, bình giữ nhiệt có màu khác không ạ?', 0, 0],
+      ['Chào bạn, hiện shop còn màu bạc và xanh navy nhé.', 1, 2],
+      ['Mình lấy màu xanh navy, đặt trên app rồi ạ.', 0, 7],
+      ['Shop đã nhận đơn, sẽ gửi hàng trong hôm nay.', 1, 11],
+    ],
+    [
+      ['Tai nghe này dùng được với laptop Windows không shop?', 0, 0],
+      ['Dùng được bạn nhé, kết nối Bluetooth như với điện thoại.', 1, 3],
+      ['Cảm ơn shop, mình vừa đặt hàng.', 0, 8],
+      ['Shop cảm ơn bạn, đơn sẽ được đóng gói cẩn thận.', 1, 12],
+    ],
+    [
+      ['Túi tote có đựng vừa laptop 14 inch không ạ?', 0, 0],
+      ['Vừa nhé bạn, phần đáy túi khá rộng.', 1, 4],
+      ['Shop chụp giúp mình màu be được không?', 0, 8],
+      ['Mình gửi ảnh qua trang sản phẩm rồi nhé.', 1, 13],
+    ],
+    [
+      ['Đèn bàn có dùng cổng USB-C không shop?', 0, 0],
+      ['Đèn dùng dây USB-C, shop tặng kèm dây trong hộp.', 1, 2],
+      ['Thời gian bảo hành bao lâu vậy ạ?', 0, 6],
+      ['Sản phẩm được bảo hành 6 tháng bạn nhé.', 1, 10],
+    ],
+  ];
+
+  for (let i = 0; i < chatScripts.length; i++) {
+    const buyer = authUsers[i];
+    const seller = sellers[i];
+    const chatId = [buyer.uid, seller.uid].sort().join('_');
+    const script = chatScripts[i];
+    const last = script[script.length - 1];
+    const lastMessage = last[0];
+    const updatedAt = new Date(now - last[2] * 60000);
+    await createDoc('chats', chatId, {
+      participants: [buyer.uid, seller.uid],
+      names: { [buyer.uid]: buyer.name, [seller.uid]: seller.name },
+      lastMessage,
+      updatedAt,
+      seed: SEED,
+    });
+    for (let j = 0; j < script.length; j++) {
+      const [text, senderIndex, minutesAgo] = script[j];
+      const sender = senderIndex === 0 ? buyer : seller;
+      await createDoc(`chats/${chatId}/messages`, `seedv2-message-${String(i + 1).padStart(2, '0')}-${String(j + 1).padStart(2, '0')}`, {
+        senderId: sender.uid,
+        text,
+        createdAt: new Date(now - minutesAgo * 60000),
+        seed: SEED,
+      });
+    }
+  }
+
   console.log('Seed bổ sung hoàn tất (không xóa dữ liệu hiện tại).');
   console.log(`Tài khoản demo mới: ${authUsers.map((u) => u.email).join(', ')}`);
   console.log(`Mật khẩu các tài khoản mới: ${PASSWORD}`);
-  console.log(`Đã xử lý ${productTemplates.length} sản phẩm, ${posts.length} bài viết, 8 đơn hàng và 4 đánh giá seed-v2.`);
+  console.log(`Đã xử lý ${productTemplates.length} sản phẩm, ${posts.length} bài viết, 8 đơn hàng, 4 đánh giá, 4 hội thoại và 16 tin nhắn seed-v2.`);
   console.log(`Tài khoản buyer mới: ${authUsers.filter((u) => u.created).length}; tài khoản đã có từ lần chạy trước: ${authUsers.filter((u) => !u.created).length}.`);
 }
 
