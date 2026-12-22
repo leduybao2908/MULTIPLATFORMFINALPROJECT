@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import ProductListScreen from '../screens/shop/ProductListScreen';
@@ -12,6 +12,7 @@ import SellerProfileScreen from '../screens/shop/SellerProfileScreen';
 import ManageProductsScreen from '../screens/shop/ManageProductsScreen';
 import { useAuth } from '../context/AuthContext';
 import { listenCart } from '../service/cartService';
+import Pulse from '../components/Pulse';
 import { COLORS, HEADER_OPTIONS, webCursor } from '../theme';
 
 const Stack = createNativeStackNavigator();
@@ -46,7 +47,9 @@ function CartButton({ navigation }: any) {
     >
       <Ionicons name="cart-outline" size={23} color={COLORS.text} />
       {cartCount > 0 && (
-        <View
+        <Pulse
+          trigger={cartCount}
+          scale={1.28}
           style={{
             position: 'absolute',
             top: -2,
@@ -61,7 +64,7 @@ function CartButton({ navigation }: any) {
           }}
         >
           <Text style={{ color: COLORS.white, fontSize: 10, fontWeight: '700' }}>{cartCount}</Text>
-        </View>
+        </Pulse>
       )}
     </Pressable>
   );

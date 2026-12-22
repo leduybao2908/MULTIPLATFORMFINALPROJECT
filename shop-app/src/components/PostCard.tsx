@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { View, Text, Image, Pressable, Modal, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, Easing, View, Text, Image, Pressable, Modal, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Avatar from './Avatar';
 import { Post, PostProduct } from '../types';
 import { formatPrice, formatTimeAgo } from '../utils/format';
 import PostImage from './PostImage';
 import { COLORS, RADIUS, SPACING, TYPO, webCursor } from '../theme';
+import { useReducedMotion } from '../utils/motion';
 
 type Props = {
   post: Post;
@@ -26,8 +27,29 @@ export default function PostCard({
   const [expanded, setExpanded] = useState(false);
   const [viewer, setViewer] = useState(false);
   const [menu, setMenu] = useState(false);
+  const reduced = useReducedMotion();
+  const [heart] = useState(() => new Animated.Value(1));
 
   const liked = !!uid && post.likedBy.includes(uid);
+
+  // Nhịp "pop" khi trạng thái thích đổi, chỉ khi người dùng vừa bấm.
+  useEffect(() => {
+    if (reduced) return;
+    Animated.sequence([
+      Animated.timing(heart, {
+        toValue: 1.24,
+        duration: 110,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.spring(heart, {
+        toValue: 1,
+        speed: 20,
+        bounciness: 0,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [liked, heart, reduced]);
   const badge = ROLE_BADGE[post.authorRole];
   const longText = post.text.length > 160 || post.text.split('\n').length > 4;
   const hasMenu = canEdit || canDelete;
@@ -123,11 +145,13 @@ export default function PostCard({
           accessibilityRole="button"
           accessibilityLabel={liked ? 'Bỏ thích' : 'Thích bài viết'}
         >
-          <Ionicons
-            name={liked ? 'heart' : 'heart-outline'}
-            size={16}
-            color={liked ? COLORS.danger : COLORS.textMuted}
-          />
+          <Animated.View style={{ transform: [{ scale: heart }] }}>
+            <Ionicons
+              name={liked ? 'heart' : 'heart-outline'}
+              size={16}
+              color={liked ? COLORS.danger : COLORS.textMuted}
+            />
+          </Animated.View>
           <Text style={[styles.likeText, liked && styles.likeTextOn]}>
             {post.likedBy.length > 0 ? post.likedBy.length : 'Thích'}
           </Text>

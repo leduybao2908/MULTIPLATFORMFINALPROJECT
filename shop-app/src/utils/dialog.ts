@@ -1,11 +1,15 @@
 import { Alert, Platform } from 'react-native';
+import { showToast } from './toast';
 
+/** Thông báo không chặn thao tác; lỗi vẫn đọc được nhưng không cần bấm OK. */
 export function notify(title: string, message?: string) {
-  if (Platform.OS === 'web') {
-    window.alert(message ? `${title}\n\n${message}` : title);
-  } else {
-    Alert.alert(title, message);
-  }
+  const text = `${title} ${message ?? ''}`.toLowerCase();
+  const kind = /(lỗi|không |thất bại|failed)/.test(text)
+    ? 'error'
+    : /(thành công|xong|đã |cảm ơn)/.test(text)
+      ? 'success'
+      : 'info';
+  showToast(title, message, kind);
 }
 
 export function confirmAction(

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, Text, Pressable, Image, StyleSheet } from 'react-native';
+import { ScrollView, View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { placeOrder, placeOrders } from '../../service/orderService';
@@ -10,6 +10,11 @@ import { notify } from '../../utils/dialog';
 import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
+import FadeImage from '../../components/FadeImage';
+import PressableScale from '../../components/PressableScale';
+import Pulse from '../../components/Pulse';
+import { SkeletonCard } from '../../components/Skeleton';
+import { FadeIn } from '../../components/animations';
 import { Product } from '../../types';
 import { CARD_SHADOW, COLORS, LAYOUT, RADIUS, SPACING, webCursor } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
@@ -144,7 +149,15 @@ export default function CheckoutScreen({ route, navigation }: any) {
     }
   };
 
-  if (!ready) return null;
+  if (!ready) {
+    return (
+      <View style={[styles.screen, { paddingHorizontal: gutter }]}>
+        <View style={[styles.loadingWrap, { maxWidth: LAYOUT.maxForm }]}>
+          <SkeletonCard rows={2} />
+        </View>
+      </View>
+    );
+  }
 
   if (!rows.length) {
     return (
@@ -177,7 +190,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
           return (
             <View key={r.productId} style={styles.prodRow}>
               {p?.images?.[0] ? (
-                <Image source={{ uri: p.images[0] }} style={styles.thumb} />
+                <FadeImage uri={p.images[0]} style={styles.thumb} />
               ) : (
                 <View style={[styles.thumb, styles.noImg]}>
                   <Ionicons name="cube-outline" size={22} color={COLORS.textMuted} />
@@ -203,21 +216,25 @@ export default function CheckoutScreen({ route, navigation }: any) {
 
               {!gone && !soldOut && (
                 <View style={styles.stepper}>
-                  <Pressable
+                  <PressableScale
                     style={({ hovered }: any) => [styles.stepBtn, webCursor, hovered && { backgroundColor: COLORS.border }]}
+                    scaleTo={0.9}
                     onPress={() => change(r.productId, -1)}
                     accessibilityLabel="Giảm số lượng"
                   >
                     <Ionicons name="remove" size={16} color={COLORS.text} />
-                  </Pressable>
-                  <Text style={styles.qty}>{r.qty}</Text>
-                  <Pressable
+                  </PressableScale>
+                  <Pulse trigger={r.qty} scale={1.16}>
+                    <Text style={styles.qty}>{r.qty}</Text>
+                  </Pulse>
+                  <PressableScale
                     style={({ hovered }: any) => [styles.stepBtn, webCursor, hovered && { backgroundColor: COLORS.border }]}
+                    scaleTo={0.9}
                     onPress={() => change(r.productId, 1)}
                     accessibilityLabel="Tăng số lượng"
                   >
                     <Ionicons name="add" size={16} color={COLORS.text} />
-                  </Pressable>
+                  </PressableScale>
                 </View>
               )}
             </View>
@@ -262,6 +279,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
 
       {/* Tổng thanh toán */}
       <View style={styles.summaryCard}>
+        <FadeIn offset={6}>
         <View style={styles.totalRow}>
           <View>
             <Text style={styles.summaryLabel}>Tổng thanh toán</Text>
@@ -269,8 +287,11 @@ export default function CheckoutScreen({ route, navigation }: any) {
               {itemLabel} · {sellers.size} người bán
             </Text>
           </View>
-          <Text style={styles.total}>{formatPrice(total)}</Text>
+          <Pulse trigger={total} scale={1.05}>
+            <Text style={styles.total}>{formatPrice(total)}</Text>
+          </Pulse>
         </View>
+        </FadeIn>
 
         <View style={styles.codRow}>
           <Ionicons name="cash-outline" size={15} color={COLORS.success} />
@@ -294,6 +315,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
   center: { flex: 1, justifyContent: 'center', backgroundColor: COLORS.bg },
+  loadingWrap: { width: '100%', alignSelf: 'center', paddingTop: SPACING.lg },
   content: { paddingVertical: SPACING.lg, paddingBottom: 32, gap: SPACING.md },
   card: {
     backgroundColor: COLORS.surface,

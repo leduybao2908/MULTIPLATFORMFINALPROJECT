@@ -6,9 +6,11 @@ import { listenNotifications, markAsRead } from '../../service/notificationServi
 import { formatTimeAgo } from '../../utils/format';
 import { AppNotification } from '../../types';
 import EmptyState from '../../components/EmptyState';
-import { SkeletonList } from '../../components/Skeleton';
+import { SkeletonRow } from '../../components/Skeleton';
+import { Reveal } from '../../components/animations';
 import { COLORS, LAYOUT, SPACING, TYPO, webCursor } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
+import { useIncrementalList } from '../../utils/useIncrementalList';
 
 const ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   chat: 'chatbubble-ellipses-outline',
@@ -24,6 +26,7 @@ export default function NotificationScreen({ navigation }: any) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const uid = user?.uid;
+  const { visible, hasMore, loadMore } = useIncrementalList(items, 15);
 
   useEffect(() => {
     if (!uid) return;
@@ -57,8 +60,10 @@ export default function NotificationScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.screen}>
-        <SkeletonList rows={6} />
+      <View style={[styles.screen, { paddingTop: SPACING.md }]}>
+        <View style={{ width: '100%', maxWidth: LAYOUT.maxFeed, alignSelf: 'center', paddingHorizontal: gutter }}>
+          <SkeletonRow rows={6} />
+        </View>
       </View>
     );
   }
@@ -66,9 +71,13 @@ export default function NotificationScreen({ navigation }: any) {
   return (
     <View style={styles.screen}>
       <FlatList
-        data={items}
+        data={visible}
         keyExtractor={(n) => n.id}
         style={{ flex: 1, width: '100%' }}
+        onEndReached={hasMore ? loadMore : undefined}
+        onEndReachedThreshold={0.4}
+        initialNumToRender={10}
+        windowSize={9}
         contentContainerStyle={[
           styles.listContent,
           { maxWidth: LAYOUT.maxFeed, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
@@ -80,7 +89,8 @@ export default function NotificationScreen({ navigation }: any) {
             subtitle="Cập nhật về đơn hàng, tin nhắn và duyệt người bán sẽ xuất hiện tại đây."
           />
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
+          <Reveal index={index} step={28}>
           <Pressable
             onPress={() => open(item)}
             style={({ hovered, pressed }: any) => [
@@ -108,6 +118,7 @@ export default function NotificationScreen({ navigation }: any) {
             </View>
             {!item.isRead && <View style={styles.dot} />}
           </Pressable>
+          </Reveal>
         )}
       />
     </View>

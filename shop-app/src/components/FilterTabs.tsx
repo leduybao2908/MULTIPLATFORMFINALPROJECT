@@ -1,9 +1,12 @@
-import React from 'react';
-import { ScrollView, Pressable, Text, View, StyleSheet } from 'react-native';
-import { COLORS, LAYOUT, TYPO, webCursor } from '../theme';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, ScrollView, Pressable, Text, View, StyleSheet, LayoutChangeEvent } from 'react-native';
+import { COLORS, LAYOUT, MOTION, TYPO, webCursor } from '../theme';
 import { useResponsive } from '../utils/responsive';
+import { useReducedMotion } from '../utils/motion';
 
 type Tab = { key: string; label: string; count?: number; image?: string | null };
+
+type Box = { x: number; width: number };
 
 export default function FilterTabs({
   tabs,
@@ -17,6 +20,49 @@ export default function FilterTabs({
   maxWidth?: number;
 }) {
   const { gutter } = useResponsive();
+  const reduced = useReducedMotion();
+  const [boxes, setBoxes] = useState<Record<string, Box>>({});
+  const [x] = useState(() => new Animated.Value(0));
+  const [width] = useState(() => new Animated.Value(0));
+  const initialized = useRef(false);
+
+  const activeBox = boxes[active];
+
+  // Gạch chân trượt tới tab đang chọn thay vì bật/tắt tức thời.
+  useEffect(() => {
+    if (!activeBox) return;
+    if (!initialized.current || reduced) {
+      x.setValue(activeBox.x);
+      width.setValue(activeBox.width);
+      initialized.current = true;
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(x, {
+        toValue: activeBox.x,
+        duration: MOTION.base,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(width, {
+        toValue: activeBox.width,
+        duration: MOTION.base,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+    ]).start();
+  }, [activeBox, reduced, x, width]);
+
+  const measure = (key: string) => (e: LayoutChangeEvent) => {
+    const { x: bx, width: bw } = e.nativeEvent.layout;
+    setBoxes((prev) => {
+      const current = prev[key];
+      if (current && Math.abs(current.x - bx) < 0.5 && Math.abs(current.width - bw) < 0.5) {
+        return prev;
+      }
+      return { ...prev, [key]: { x: bx, width: bw } };
+    });
+  };
 
   return (
     <View style={styles.wrap}>
@@ -32,14 +78,13 @@ export default function FilterTabs({
               <Pressable
                 key={t.key}
                 onPress={() => onChange(t.key)}
+                onLayout={measure(t.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
-                style={({ hovered, pressed }: any) => [
+                style={({ hovered }: any) => [
                   styles.tab,
                   webCursor,
-                  isActive && styles.tabOn,
                   !isActive && hovered && styles.tabHover,
-                  pressed && { opacity: 0.75 },
                 ]}
               >
                 <Text style={[styles.text, isActive && styles.textOn]}>{t.label}</Text>
@@ -49,6 +94,16 @@ export default function FilterTabs({
               </Pressable>
             );
           })}
+
+          {!!activeBox && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.indicator,
+                { left: x, width, opacity: activeBox ? 1 : 0 },
+              ]}
+            />
+          )}
         </ScrollView>
       </View>
     </View>
@@ -75,14 +130,9 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: 5,
     paddingBottom: 8,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabOn: {
-    borderBottomColor: COLORS.text,
   },
   tabHover: {
-    borderBottomColor: COLORS.borderStrong,
+    opacity: 0.7,
   },
   text: {
     fontSize: 13.5,
@@ -102,5 +152,12 @@ const styles = StyleSheet.create({
   },
   countOn: {
     color: COLORS.textSecondary,
+  },
+  indicator: {
+    position: 'absolute',
+    bottom: 0,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: COLORS.text,
   },
 });

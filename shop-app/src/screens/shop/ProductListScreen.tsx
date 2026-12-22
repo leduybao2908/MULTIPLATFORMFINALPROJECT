@@ -30,6 +30,7 @@ import {
   webCursor,
 } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
+import { useIncrementalList } from '../../utils/useIncrementalList';
 
 type SortKey = 'default' | 'priceAsc' | 'priceDesc' | 'newest' | 'nameAsc';
 
@@ -133,6 +134,14 @@ export default function ProductListScreen({ navigation }: any) {
         return list;
     }
   }, [products, search, category, sort]);
+
+  // Cuộn tới đâu render tới đó; đổi từ khóa/danh mục/sắp xếp thì quay về trang đầu.
+  const pageSize = columns * 4;
+  const { visible, hasMore, loadMore } = useIncrementalList(
+    data,
+    pageSize,
+    `${search}|${category}|${sort}|${columns}`
+  );
 
   const canEdit = (p: Product) => !!user && (p.sellerId === user.uid || role === 'admin');
 
@@ -286,10 +295,14 @@ export default function ProductListScreen({ navigation }: any) {
       <Animated.View style={{ flex: 1, opacity: fade }}>
         <FlatList
           key={columns}
-          data={data}
+          data={visible}
           numColumns={columns}
           keyExtractor={(p) => p.id}
           style={{ flex: 1, width: '100%' }}
+          onEndReached={hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.5}
+          initialNumToRender={pageSize}
+          windowSize={6}
           columnWrapperStyle={columns > 1 ? { gap } : undefined}
           ListHeaderComponent={Header}
           contentContainerStyle={{

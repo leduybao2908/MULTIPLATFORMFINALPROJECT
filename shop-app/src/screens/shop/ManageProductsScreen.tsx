@@ -12,6 +12,7 @@ import { Product } from '../../types';
 import { COLORS, LAYOUT, RADIUS, SPACING, TYPO, webCursor } from '../../theme';
 import { formatPrice } from '../../utils/format';
 import { useResponsive } from '../../utils/responsive';
+import { useIncrementalList } from '../../utils/useIncrementalList';
 
 type Filter = 'all' | 'active' | 'hidden';
 
@@ -52,6 +53,9 @@ export default function ManageProductsScreen({ navigation }: any) {
     [products, filter]
   );
 
+  // Tải dần theo cuộn; đổi bộ lọc thì quay về trang đầu.
+  const { visible, hasMore, loadMore } = useIncrementalList(data, 10, filter);
+
   if (!user || !can.manageProduct(role)) return null;
 
   const toggleActive = (product: Product) => {
@@ -78,8 +82,12 @@ export default function ManageProductsScreen({ navigation }: any) {
   return (
     <View style={styles.screen}>
       <FlatList
-        data={data}
+        data={visible}
         keyExtractor={(item) => item.id}
+        onEndReached={hasMore ? loadMore : undefined}
+        onEndReachedThreshold={0.4}
+        initialNumToRender={8}
+        windowSize={7}
         contentContainerStyle={[
           styles.content,
           { maxWidth: LAYOUT.maxFeed, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },

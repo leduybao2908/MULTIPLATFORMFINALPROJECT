@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Animated, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { can } from '../utils/permissions';
@@ -10,6 +10,8 @@ import AppInput from './AppInput';
 import AppButton from './AppButton';
 import { Review } from '../types';
 import { COLORS, RADIUS, SPACING, TYPO, webCursor } from '../theme';
+import { useReducedMotion } from '../utils/motion';
+import { SkeletonRow } from './Skeleton';
 
 type Props = {
   productId: string;
@@ -18,9 +20,48 @@ type Props = {
 
 const STAR = '#B4791F';
 
+/** Một ngôi sao tự phóng nhẹ khi được chọn. */
+function StarButton({
+  n, active, onPress, disabled,
+}: { n: number; active: boolean; onPress: () => void; disabled?: boolean }) {
+  const reduced = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    if (!active || reduced) return;
+    scale.setValue(0.82);
+    Animated.spring(scale, {
+      toValue: 1,
+      speed: 22,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
+  }, [active, reduced, scale]);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      style={webCursor}
+      accessibilityLabel={`${n} sao`}
+      accessibilityState={{ selected: active }}
+    >
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Ionicons
+          name={active ? 'star' : 'star-outline'}
+          size={24}
+          color={active ? STAR : COLORS.borderStrong}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function ReviewSection({ productId, sellerId }: Props) {
   const { user, role } = useAuth();
-  const [reviews, setReviews] = useState<Review[]>([]);
+  // null = chưa có phản hồi đầu tiên từ Firestore
+  const [reviews, setReviews] = useState<Review[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [draft, setDraft] = useState<{ rating: number | null; comment: string | null }>({
@@ -30,12 +71,10 @@ export default function ReviewSection({ productId, sellerId }: Props) {
   // Kết quả kiểm tra quyền đánh giá, gắn với cặp (uid, productId) để tự vô hiệu khi đổi
   const [check, setCheck] = useState<{ key: string; result: 'yes' | 'no' } | null>(null);
 
-  useEffect(() => {
-    const unsub = listenReviews(productId, setReviews);
-    return unsub;
-  }, [productId]);
+  useEffect(() => listenReviews(productId, setReviews), [productId]);
 
-  const mine = user ? reviews.find((r) => r.buyerId === user.uid) : undefined;
+  const list = useMemo(() => reviews ?? [], [reviews]);
+  const mine = user ? list.find((r) => r.buyerId === user.uid) : undefined;
 
   const uid = user?.uid;
   const canReview = !!uid && uid !== sellerId && can.buy(role);
@@ -65,9 +104,9 @@ export default function ReviewSection({ productId, sellerId }: Props) {
   const checking = !!checkKey && result === null;
 
   const avg = useMemo(() => {
-    if (!reviews.length) return 0;
-    return reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
-  }, [reviews]);
+    if (!list.length) return 0;
+    return list.reduce((s, r) => s + r.rating, 0) / list.length;
+  }, [list]);
 
   const submit = async () => {
     if (!user) return;
@@ -82,17 +121,17 @@ export default function ReviewSection({ productId, sellerId }: Props) {
     }
   };
 
-  const visible = showAll ? reviews : reviews.slice(0, 5);
+  const visible = showAll ? list : list.slice(0, 5);
 
   return (
     <View style={styles.wrap}>
       <View style={styles.headRow}>
         <Text style={styles.title}>Đánh giá</Text>
-        {reviews.length > 0 && (
+        {list.length > 0 && (
           <View style={styles.avgRow}>
             <Ionicons name="star" size={13} color={STAR} />
             <Text style={styles.avg}>{avg.toFixed(1)}</Text>
-            <Text style={styles.count}>· {reviews.length}</Text>
+            <Text style={styles.count}>· {list.length}</Text>
           </View>
         )}
       </View>
@@ -102,19 +141,13 @@ export default function ReviewSection({ productId, sellerId }: Props) {
           <Text style={styles.formLabel}>{mine ? 'Đánh giá của bạn' : 'Viết đánh giá'}</Text>
           <View style={styles.starRow}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable
+              <StarButton
                 key={n}
+                n={n}
+                active={n <= rating}
                 onPress={() => setDraft((d) => ({ ...d, rating: n }))}
-                hitSlop={6}
-                style={({ pressed }: any) => [webCursor, pressed && { transform: [{ scale: 0.9 }] }]}
-                accessibilityLabel={`${n} sao`}
-              >
-                <Ionicons
-                  name={n <= rating ? 'star' : 'star-outline'}
-                  size={24}
-                  color={n <= rating ? STAR : COLORS.borderStrong}
-                />
-              </Pressable>
+                disabled={saving}
+              />
             ))}
           </View>
           <AppInput
@@ -138,7 +171,11 @@ export default function ReviewSection({ productId, sellerId }: Props) {
         <Text style={styles.hint}>Chỉ người đã nhận hàng mới có thể đánh giá sản phẩm này.</Text>
       )}
 
-      {reviews.length === 0 ? (
+      {reviews === null ? (
+        <View style={{ marginTop: 10 }}>
+          <SkeletonRow rows={2} avatar={false} />
+        </View>
+      ) : reviews.length === 0 ? (
         <Text style={styles.hint}>Chưa có đánh giá nào. Hãy là người đầu tiên.</Text>
       ) : (
         <>

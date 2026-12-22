@@ -8,10 +8,12 @@ import OrderCard from '../../components/OrderCard';
 import FilterTabs from '../../components/FilterTabs';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
-import { SkeletonList } from '../../components/Skeleton';
+import { SkeletonCard } from '../../components/Skeleton';
+import { Reveal } from '../../components/animations';
 import { Order, OrderStatus } from '../../types';
 import { COLORS, LAYOUT, RADIUS, SPACING, TYPO } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
+import { useIncrementalList } from '../../utils/useIncrementalList';
 
 export default function SellerOrdersScreen({ route, navigation }: any) {
   const { user, role } = useAuth();
@@ -39,6 +41,9 @@ export default function SellerOrdersScreen({ route, navigation }: any) {
   const tab = focused ? focused.status : userTab;
   const data = orders.filter((o) => o.status === tab);
   const focusIndex = focused ? data.findIndex((o) => o.id === focused.id) : -1;
+
+  // Tải dần theo cuộn; đổi tab thì quay về trang đầu.
+  const { visible, hasMore, loadMore } = useIncrementalList(data, 10, tab);
 
   const tabs = useMemo(
     () =>
@@ -102,14 +107,18 @@ export default function SellerOrdersScreen({ route, navigation }: any) {
 
       {!loaded ? (
         <View style={[styles.skeleton, { paddingHorizontal: gutter }]}>
-          <SkeletonList rows={3} />
+          <SkeletonCard rows={3} />
         </View>
       ) : (
         <FlatList
           ref={listRef}
-          data={data}
+          data={visible}
           keyExtractor={(o) => o.id}
           style={{ flex: 1, width: '100%' }}
+          onEndReached={hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.4}
+          initialNumToRender={6}
+          windowSize={7}
           onScrollToIndexFailed={({ index }) => {
             listRef.current?.scrollToOffset({ offset: index * 280, animated: true });
           }}
@@ -124,34 +133,36 @@ export default function SellerOrdersScreen({ route, navigation }: any) {
               subtitle="Đơn mới từ khách sẽ xuất hiện ở tab Chờ xác nhận."
             />
           }
-          renderItem={({ item }) => (
-            <OrderCard order={item} viewer="seller" highlight={item.id === highlight}>
-              {item.status === 'pending' && (
-                <View style={styles.row}>
-                  <AppButton
-                    title="Đã đi đơn"
-                    icon="send-outline"
-                    size="sm"
-                    onPress={() => change(item, 'shipping')}
-                    loading={busy === item.id}
-                    style={{ flex: 1 }}
-                  />
-                  <AppButton
-                    title="Từ chối"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => confirmReject(item)}
-                    disabled={busy === item.id}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              )}
-              {item.status === 'shipping' && (
-                <View style={styles.waitBox}>
-                  <Text style={styles.wait}>Đang giao · chờ người mua xác nhận</Text>
-                </View>
-              )}
-            </OrderCard>
+          renderItem={({ item, index }) => (
+            <Reveal index={index}>
+              <OrderCard order={item} viewer="seller" highlight={item.id === highlight}>
+                {item.status === 'pending' && (
+                  <View style={styles.row}>
+                    <AppButton
+                      title="Đã đi đơn"
+                      icon="send-outline"
+                      size="sm"
+                      onPress={() => change(item, 'shipping')}
+                      loading={busy === item.id}
+                      style={{ flex: 1 }}
+                    />
+                    <AppButton
+                      title="Từ chối"
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => confirmReject(item)}
+                      disabled={busy === item.id}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                )}
+                {item.status === 'shipping' && (
+                  <View style={styles.waitBox}>
+                    <Text style={styles.wait}>Đang giao · chờ người mua xác nhận</Text>
+                  </View>
+                )}
+              </OrderCard>
+            </Reveal>
           )}
         />
       )}

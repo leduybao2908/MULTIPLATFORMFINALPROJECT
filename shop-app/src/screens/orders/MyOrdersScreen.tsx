@@ -7,10 +7,12 @@ import OrderCard from '../../components/OrderCard';
 import FilterTabs from '../../components/FilterTabs';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
-import { SkeletonList } from '../../components/Skeleton';
+import { SkeletonCard } from '../../components/Skeleton';
+import { Reveal } from '../../components/animations';
 import { Order } from '../../types';
 import { COLORS, LAYOUT, SPACING, TYPO } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
+import { useIncrementalList } from '../../utils/useIncrementalList';
 
 export default function MyOrdersScreen({ route, navigation }: any) {
   const { user } = useAuth();
@@ -37,6 +39,9 @@ export default function MyOrdersScreen({ route, navigation }: any) {
   const tab = focused ? focused.status : userTab;
   const data = tab === 'all' ? orders : orders.filter((o) => o.status === tab);
   const focusIndex = focused ? data.findIndex((o) => o.id === focused.id) : -1;
+
+  // Tải dần danh sách theo cuộn; đổi tab thì quay về trang đầu.
+  const { visible, hasMore, loadMore } = useIncrementalList(data, 10, tab);
 
   const tabs = useMemo(
     () => [
@@ -96,14 +101,18 @@ export default function MyOrdersScreen({ route, navigation }: any) {
 
       {!loaded ? (
         <View style={[styles.skeleton, { paddingHorizontal: gutter }]}>
-          <SkeletonList rows={3} />
+          <SkeletonCard rows={3} />
         </View>
       ) : (
         <FlatList
           ref={listRef}
-          data={data}
+          data={visible}
           keyExtractor={(o) => o.id}
           style={{ flex: 1, width: '100%' }}
+          onEndReached={hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.4}
+          initialNumToRender={6}
+          windowSize={7}
           onScrollToIndexFailed={({ index }) => {
             listRef.current?.scrollToOffset({ offset: index * 240, animated: true });
           }}
@@ -122,18 +131,20 @@ export default function MyOrdersScreen({ route, navigation }: any) {
               }
             />
           }
-          renderItem={({ item }) => (
-            <OrderCard order={item} viewer="buyer" highlight={item.id === highlight}>
-              {item.status === 'shipping' && (
-                <AppButton
-                  title="Đã nhận hàng"
-                  icon="checkmark-done-outline"
-                  size="sm"
-                  onPress={() => received(item)}
-                  loading={busy === item.id}
-                />
-              )}
-            </OrderCard>
+          renderItem={({ item, index }) => (
+            <Reveal index={index}>
+              <OrderCard order={item} viewer="buyer" highlight={item.id === highlight}>
+                {item.status === 'shipping' && (
+                  <AppButton
+                    title="Đã nhận hàng"
+                    icon="checkmark-done-outline"
+                    size="sm"
+                    onPress={() => received(item)}
+                    loading={busy === item.id}
+                  />
+                )}
+              </OrderCard>
+            </Reveal>
           )}
         />
       )}

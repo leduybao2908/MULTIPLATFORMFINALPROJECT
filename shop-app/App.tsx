@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import MainTabs from './src/navigation/MainTabs';
+import ToastHost from './src/components/Toast';
 import { COLORS, RADIUS, SPACING, TYPO } from './src/theme';
 
 function BootScreen() {
@@ -27,6 +28,7 @@ function Root() {
   return (
     <NavigationContainer>
       <MainTabs />
+      <ToastHost />
     </NavigationContainer>
   );
 }

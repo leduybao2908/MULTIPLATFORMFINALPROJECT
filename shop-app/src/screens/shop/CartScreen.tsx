@@ -1,13 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  Image,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  ScrollView,
-} from 'react-native';
+import { View, Text, Image, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { listenCart, removeCartItem, setItemQty } from '../../service/cartService';
@@ -16,6 +8,8 @@ import { formatPrice } from '../../utils/format';
 import { notify } from '../../utils/dialog';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
+import { SkeletonCard } from '../../components/Skeleton';
+import { Reveal } from '../../components/animations';
 import { CartItem, CartLine, Product } from '../../types';
 import {
   COLORS,
@@ -99,8 +93,10 @@ export default function CartScreen({ navigation }: any) {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+      <View style={[styles.screen, { paddingHorizontal: gutter }]}>
+        <View style={[styles.skeletonWrap, { maxWidth: LAYOUT.maxFeed }]}>
+          <SkeletonCard rows={2} />
+        </View>
       </View>
     );
   }
@@ -143,8 +139,9 @@ export default function CartScreen({ navigation }: any) {
           <Text style={styles.headerMeta}>{itemCount} sản phẩm</Text>
         </View>
 
-        {groups.map(([sellerId, group]) => (
-          <View key={sellerId} style={styles.group}>
+        {groups.map(([sellerId, group], gIndex) => (
+          <Reveal key={sellerId} index={gIndex}>
+          <View style={styles.group}>
             <View style={styles.groupHead}>
               <Ionicons name="storefront-outline" size={14} color={COLORS.textSecondary} />
               <Text style={styles.groupName} numberOfLines={1}>
@@ -246,6 +243,7 @@ export default function CartScreen({ navigation }: any) {
               );
             })}
           </View>
+          </Reveal>
         ))}
 
         <View style={styles.splitNote}>
@@ -278,6 +276,7 @@ export default function CartScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
   center: { flex: 1, justifyContent: 'center', backgroundColor: COLORS.bg },
+  skeletonWrap: { width: '100%', alignSelf: 'center', paddingTop: SPACING.lg },
   content: { paddingTop: SPACING.lg, paddingBottom: 28, gap: SPACING.md },
   headerRow: {
     flexDirection: 'row',

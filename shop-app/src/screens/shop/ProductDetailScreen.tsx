@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { can } from '../../utils/permissions';
@@ -9,6 +9,9 @@ import { listenProduct, deleteProduct } from '../../service/productService';
 import { addToCart } from '../../service/cartService';
 import AppButton from '../../components/AppButton';
 import EmptyState from '../../components/EmptyState';
+import FadeImage from '../../components/FadeImage';
+import PressableScale from '../../components/PressableScale';
+import Pulse from '../../components/Pulse';
 import ReviewSection from '../../components/ReviewSection';
 import { Product } from '../../types';
 import { CARD_SHADOW, COLORS, RADIUS, SPACING, TYPO, webCursor } from '../../theme';
@@ -114,7 +117,8 @@ export default function ProductDetailScreen({ route, navigation }: any) {
         <View style={[styles.mediaCol, isTablet && styles.mediaColWide]}>
           <View style={styles.imgFrame}>
             {activeImg ? (
-              <Image source={{ uri: activeImg }} style={styles.img} resizeMode="cover" />
+              // key đổi theo ảnh để ảnh mới mờ dần vào, không nháy trắng
+              <FadeImage key={activeImg} uri={activeImg} style={styles.img} />
             ) : (
               <View style={[styles.img, styles.noImg]}>
                 <Ionicons name="image-outline" size={44} color={COLORS.borderStrong} />
@@ -136,19 +140,15 @@ export default function ProductDetailScreen({ route, navigation }: any) {
               {product.images.map((uri, i) => {
                 const active = i === selectedIdx;
                 return (
-                  <Pressable
+                  <PressableScale
                     key={i}
                     onPress={() => setSelectedIdx(i)}
-                    style={({ pressed }: any) => [
-                      styles.thumbBtn,
-                      webCursor,
-                      active && styles.thumbActive,
-                      pressed && { transform: [{ scale: 0.95 }] },
-                    ]}
+                    scaleTo={0.93}
+                    style={[styles.thumbBtn, webCursor, active && styles.thumbActive]}
                     accessibilityLabel={`Ảnh ${i + 1}`}
                   >
-                    <Image source={{ uri }} style={styles.thumb} />
-                  </Pressable>
+                    <FadeImage uri={uri} style={styles.thumb} />
+                  </PressableScale>
                 );
               })}
             </ScrollView>
@@ -207,31 +207,33 @@ export default function ProductDetailScreen({ route, navigation }: any) {
               <View style={styles.qtyRow}>
                 <Text style={styles.qtyLabel}>Số lượng</Text>
                 <View style={styles.stepper}>
-                  <Pressable
-                    style={({ hovered, pressed }: any) => [
+                  <PressableScale
+                    style={({ hovered }: any) => [
                       styles.stepBtn,
                       webCursor,
                       hovered && { backgroundColor: COLORS.surfaceMuted },
-                      pressed && { transform: [{ scale: 0.94 }] },
                     ]}
+                    scaleTo={0.9}
                     onPress={() => changeQty(-1)}
                     accessibilityLabel="Giảm số lượng"
                   >
                     <Ionicons name="remove" size={15} color={COLORS.text} />
-                  </Pressable>
-                  <Text style={styles.qty}>{qty}</Text>
-                  <Pressable
-                    style={({ hovered, pressed }: any) => [
+                  </PressableScale>
+                  <Pulse trigger={qty} scale={1.16}>
+                    <Text style={styles.qty}>{qty}</Text>
+                  </Pulse>
+                  <PressableScale
+                    style={({ hovered }: any) => [
                       styles.stepBtn,
                       webCursor,
                       hovered && { backgroundColor: COLORS.surfaceMuted },
-                      pressed && { transform: [{ scale: 0.94 }] },
                     ]}
+                    scaleTo={0.9}
                     onPress={() => changeQty(1)}
                     accessibilityLabel="Tăng số lượng"
                   >
                     <Ionicons name="add" size={15} color={COLORS.text} />
-                  </Pressable>
+                  </PressableScale>
                 </View>
               </View>
 

@@ -6,9 +6,11 @@ import { listenChats } from '../../service/chatService';
 import { ChatSummary } from '../../types';
 import Avatar from '../../components/Avatar';
 import EmptyState from '../../components/EmptyState';
-import { SkeletonList } from '../../components/Skeleton';
+import { SkeletonRow } from '../../components/Skeleton';
+import { Reveal } from '../../components/animations';
 import { COLORS, LAYOUT, SPACING, TYPO, webCursor } from '../../theme';
 import { useResponsive } from '../../utils/responsive';
+import { useIncrementalList } from '../../utils/useIncrementalList';
 
 export default function ChatListScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -16,6 +18,8 @@ export default function ChatListScreen({ navigation }: any) {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const uid = user?.uid;
+  const visibleChats = chats.filter((c) => c.lastMessage);
+  const { visible, hasMore, loadMore } = useIncrementalList(visibleChats, 12);
 
   useEffect(() => {
     if (!uid) return;
@@ -30,12 +34,12 @@ export default function ChatListScreen({ navigation }: any) {
   if (loading) {
     return (
       <View style={styles.screen}>
-        <SkeletonList rows={5} />
+        <View style={[styles.skeleton, { paddingHorizontal: gutter }]}>
+          <SkeletonRow rows={5} />
+        </View>
       </View>
     );
   }
-
-  const visible = chats.filter((c) => c.lastMessage);
 
   return (
     <View style={styles.screen}>
@@ -53,6 +57,10 @@ export default function ChatListScreen({ navigation }: any) {
         data={visible}
         keyExtractor={(c) => c.id}
         style={{ flex: 1, width: '100%' }}
+        onEndReached={hasMore ? loadMore : undefined}
+        onEndReachedThreshold={0.4}
+        initialNumToRender={8}
+        windowSize={8}
         contentContainerStyle={[
           styles.listContent,
           { maxWidth: LAYOUT.maxFeed, width: '100%', alignSelf: 'center', paddingHorizontal: gutter },
@@ -64,10 +72,11 @@ export default function ChatListScreen({ navigation }: any) {
             subtitle="Vào trang sản phẩm và bấm Nhắn tin để trao đổi trực tiếp với người bán."
           />
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const otherId = item.participants.find((p) => p !== user.uid)!;
           const otherName = item.names?.[otherId] ?? 'Người dùng';
           return (
+            <Reveal index={index} step={26}>
             <Pressable
               style={({ hovered, pressed }: any) => [
                 styles.row,
@@ -84,6 +93,7 @@ export default function ChatListScreen({ navigation }: any) {
               </View>
               <Ionicons name="chevron-forward" size={16} color={COLORS.borderStrong} />
             </Pressable>
+            </Reveal>
           );
         }}
       />
@@ -94,6 +104,7 @@ export default function ChatListScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
   header: { width: '100%', alignSelf: 'center', paddingTop: SPACING.lg, paddingBottom: SPACING.md },
+  skeleton: { flex: 1, width: '100%', maxWidth: LAYOUT.maxFeed, alignSelf: 'center' },
   eyebrow: { ...TYPO.sectionLabel, color: COLORS.primary, marginBottom: 4 },
   title: { ...TYPO.display, fontSize: 23 },
   listContent: { paddingBottom: SPACING.xxl, gap: 1 },
